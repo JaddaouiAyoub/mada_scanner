@@ -6,6 +6,7 @@ import 'core/themes/app_theme.dart';
 import 'features/folders/presentation/screens/home_screen.dart';
 import 'features/documents/data/models/document_model.dart';
 import 'features/documents/data/models/document_page_model.dart';
+import 'features/folders/data/models/folder_model.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -16,9 +17,11 @@ void main() async {
   // Register adapters
   Hive.registerAdapter(DocumentModelAdapter());
   Hive.registerAdapter(DocumentPageModelAdapter());
+  Hive.registerAdapter(FolderModelAdapter());
 
   // Open boxes
   await Hive.openBox<DocumentModel>('documents');
+  await Hive.openBox<FolderModel>('folders');
 
   // Set preferred orientations
   await SystemChrome.setPreferredOrientations([

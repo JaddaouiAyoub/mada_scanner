@@ -1,8 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import '../../../../features/camera/presentation/screens/camera_screen.dart';
-import '../../../../features/camera/presentation/screens/crop_screen.dart';
-import '../../../../features/documents/presentation/screens/save_document_screen.dart';
+import '../../../../features/documents/presentation/screens/review_document_screen.dart';
 import '../../../../core/utils/path_utils.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -96,7 +95,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 navigator.pop(); // Close modal
 
                 debugPrint("DEBUG: [HomeScreen] Navigating to CameraScreen...");
-                String? result;
+                Object? result;
                 try {
                   result = await navigator.push(
                     MaterialPageRoute(
@@ -110,77 +109,42 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 }
 
                 debugPrint("DEBUG: [HomeScreen] Scanner returned: $result");
-                if (result != null && result is String) {
-                  final normalizedPath = PathUtils.normalizePath(result);
-                  debugPrint(
-                    "DEBUG: [HomeScreen] Normalized path: $normalizedPath",
-                  );
-
-                  // Check if file exists and is readable
-                  final fileExists = File(normalizedPath).existsSync();
-                  debugPrint(
-                    "DEBUG: [HomeScreen] Image file exists: $fileExists",
-                  );
-                  if (fileExists) {
-                    try {
-                      final bytes = File(normalizedPath).lengthSync();
-                      debugPrint(
-                        "DEBUG: [HomeScreen] Image file size: $bytes bytes",
-                      );
-                    } catch (e) {
-                      debugPrint(
-                        "DEBUG: [HomeScreen] Error reading file size: $e",
-                      );
-                    }
+                if (result != null) {
+                  List<String> imagePaths = [];
+                  if (result is List) {
+                    imagePaths = result.map((e) => e.toString()).toList();
+                  } else if (result is String) {
+                    imagePaths = [result];
                   }
 
-                  debugPrint(
-                    "DEBUG: [HomeScreen] TRIGGERING PUSH to CropScreen... (using captured navigator)",
-                  );
-                  try {
-                    final croppedPath = await navigator.push(
+                  if (imagePaths.isNotEmpty) {
+                    final normalizedPaths = imagePaths
+                        .map((p) => PathUtils.normalizePath(p))
+                        .toList();
+
+                    debugPrint(
+                      "DEBUG: [HomeScreen] Navigating to ReviewDocumentScreen with ${normalizedPaths.length} images...",
+                    );
+
+                    // Import here to avoid top-level import issues if file not analyzed yet,
+                    // actually better to add import at top, but for replace block efficiency:
+                    // We will rely on the fact that ReviewDocumentScreen needs to be imported.
+                    // Let's assume user will fix import or I'll add it in a separate block if needed.
+                    // ... Wait, I should add the import.
+                    // I will use multi_replace to add import.
+
+                    navigator.push(
                       MaterialPageRoute(
-                        builder: (context) =>
-                            CropScreen(imagePath: normalizedPath),
-                      ),
-                    );
-
-                    debugPrint(
-                      "DEBUG: [HomeScreen] CropScreen returned: $croppedPath",
-                    );
-                    if (croppedPath != null && croppedPath is String) {
-                      final finalPath = PathUtils.normalizePath(croppedPath);
-                      debugPrint(
-                        "DEBUG: [HomeScreen] Final normalized path: $finalPath",
-                      );
-
-                      debugPrint(
-                        "DEBUG: [HomeScreen] Navigating to SaveDocumentScreen...",
-                      );
-                      navigator.push(
-                        MaterialPageRoute(
-                          builder: (context) =>
-                              SaveDocumentScreen(imagePath: finalPath),
+                        builder: (context) => ReviewDocumentScreen(
+                          initialImagePaths: normalizedPaths,
                         ),
-                      );
-                    } else {
-                      debugPrint(
-                        "DEBUG: [HomeScreen] Cropping/Editing cancelled or returned null.",
-                      );
-                    }
-                  } catch (e) {
-                    debugPrint(
-                      "DEBUG: [HomeScreen] Exception during Navigator.push(CropScreen): $e",
-                    );
-                    messenger.showSnackBar(
-                      SnackBar(content: Text('Erreur de navigation: $e')),
+                      ),
                     );
                   }
                 } else {
                   debugPrint(
                     "DEBUG: [HomeScreen] No result from scanner (User cancelled?).",
                   );
-                  // Optional: Show snackbar if needed, but usually cancellation is silent
                 }
               },
             ),

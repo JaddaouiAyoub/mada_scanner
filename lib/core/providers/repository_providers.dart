@@ -8,10 +8,18 @@ import 'package:doc_scanner/features/camera/domain/repositories/edge_detection_r
 import 'package:doc_scanner/features/documents/domain/entities/document.dart';
 import 'package:doc_scanner/features/documents/domain/repositories/pdf_repository.dart';
 import 'package:doc_scanner/features/documents/data/repositories/pdf_repository_impl.dart';
+import 'package:doc_scanner/features/folders/data/models/folder_model.dart';
+import 'package:doc_scanner/features/folders/data/repositories/folder_repository_impl.dart';
+import 'package:doc_scanner/features/folders/domain/repositories/folder_repository.dart';
+import 'package:doc_scanner/features/folders/domain/entities/folder.dart';
 
 // Box Providers
 final documentBoxProvider = Provider<Box<DocumentModel>>((ref) {
   return Hive.box<DocumentModel>('documents');
+});
+
+final folderBoxProvider = Provider<Box<FolderModel>>((ref) {
+  return Hive.box<FolderModel>('folders');
 });
 
 // Repository Providers
@@ -30,6 +38,11 @@ final pdfRepositoryProvider = Provider<PdfRepository>((ref) {
   return PdfRepositoryImpl();
 });
 
+final folderRepositoryProvider = Provider<FolderRepository>((ref) {
+  final box = ref.watch(folderBoxProvider);
+  return FolderRepositoryImpl(box);
+});
+
 // Data Stream Providers
 final documentsStreamProvider = StreamProvider<List<Document>>((ref) async* {
   final box = ref.watch(documentBoxProvider);
@@ -40,6 +53,18 @@ final documentsStreamProvider = StreamProvider<List<Document>>((ref) async* {
   // Watch for changes and emit updated list
   await for (final _ in box.watch()) {
     yield box.values.cast<Document>().toList();
+  }
+});
+
+final foldersStreamProvider = StreamProvider<List<Folder>>((ref) async* {
+  final box = ref.watch(folderBoxProvider);
+
+  // Emit initial values immediately
+  yield box.values.cast<Folder>().toList();
+
+  // Watch for changes and emit updated list
+  await for (final _ in box.watch()) {
+    yield box.values.cast<Folder>().toList();
   }
 });
 

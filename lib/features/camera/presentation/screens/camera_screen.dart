@@ -28,6 +28,7 @@ class _CameraScreenState extends State<CameraScreen> {
       "DEBUG: [CameraScreen] Starting FlutterDocScanner().getScannedDocumentAsImages()...",
     );
     try {
+      // The scanner plugin returns a map with "images" key containing a list
       final Map<dynamic, dynamic>? result = await FlutterDocScanner()
           .getScannedDocumentAsImages();
       debugPrint("DEBUG: [CameraScreen] FlutterDocScanner returned: $result");
@@ -36,11 +37,15 @@ class _CameraScreenState extends State<CameraScreen> {
         if (result != null && result.containsKey("images")) {
           final List<dynamic> images = result["images"];
           if (images.isNotEmpty) {
-            final String firstImagePath = images.first.toString();
+            // Convert to List<String>
+            final List<String> imagePaths = images
+                .map((e) => e.toString())
+                .toList();
+
             debugPrint(
-              "DEBUG: [CameraScreen] Success! Popping with image: $firstImagePath",
+              "DEBUG: [CameraScreen] Success! Popping with ${imagePaths.length} images",
             );
-            Navigator.pop(context, firstImagePath);
+            Navigator.pop(context, imagePaths);
           } else {
             debugPrint("DEBUG: [CameraScreen] Images list is empty.");
             Navigator.pop(context);
