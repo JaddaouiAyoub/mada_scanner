@@ -1,0 +1,119 @@
+import 'dart:io';
+import 'package:flutter/material.dart';
+import 'package:doc_scanner/core/utils/ui_helpers.dart';
+
+class EditPageScreen extends StatefulWidget {
+  final String imagePath;
+  final Function(String path) onSave;
+
+  const EditPageScreen({
+    super.key,
+    required this.imagePath,
+    required this.onSave,
+  });
+
+  @override
+  State<EditPageScreen> createState() => _EditPageScreenState();
+}
+
+class _EditPageScreenState extends State<EditPageScreen> {
+  late String _currentImagePath;
+  // Placeholder for filter selection
+  String _selectedFilter = 'Original';
+
+  @override
+  void initState() {
+    super.initState();
+    _currentImagePath = widget.imagePath;
+  }
+
+  void _applyFilter(String filterName) {
+    // TODO: Implement actual image processing with `image` package
+    setState(() {
+      _selectedFilter = filterName;
+    });
+    // Simulating processing delay
+    UIHelpers.showSnackBar(context, 'Applying $filterName filter...');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(
+        title: const Text('Edit Page', style: TextStyle(color: Colors.white)),
+        backgroundColor: Colors.black,
+        iconTheme: const IconThemeData(color: Colors.white),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.check),
+            onPressed: () {
+              widget.onSave(_currentImagePath);
+              Navigator.pop(context);
+            },
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          Expanded(
+            child: Center(
+              child: Image.file(File(_currentImagePath), fit: BoxFit.contain),
+            ),
+          ),
+          _buildFilterSelector(),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFilterSelector() {
+    final filters = ['Original', 'B&W', 'Grayscale', 'Magic V1', 'Magic V2'];
+
+    return Container(
+      height: 120,
+      color: Colors.black,
+      child: ListView.builder(
+        scrollDirection: Axis.horizontal,
+        itemCount: filters.length,
+        itemBuilder: (context, index) {
+          final filter = filters[index];
+          final isSelected = _selectedFilter == filter;
+
+          return GestureDetector(
+            onTap: () => _applyFilter(filter),
+            child: Container(
+              width: 80,
+              margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 16),
+              decoration: BoxDecoration(
+                border: isSelected
+                    ? Border.all(color: Colors.blue, width: 2)
+                    : null,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Container(
+                    height: 50,
+                    width: 50,
+                    color: Colors.grey[800],
+                    child: const Icon(Icons.image, color: Colors.white),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    filter,
+                    style: TextStyle(
+                      color: isSelected ? Colors.blue : Colors.white,
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
