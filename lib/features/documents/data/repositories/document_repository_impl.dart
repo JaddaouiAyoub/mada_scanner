@@ -1,31 +1,34 @@
+import 'package:flutter/foundation.dart';
 import 'package:dartz/dartz.dart';
-import 'package:doc_scanner/core/constants/app_constants.dart';
 import 'package:doc_scanner/core/errors/exceptions.dart';
 import 'package:doc_scanner/core/errors/result.dart';
+import 'package:doc_scanner/features/documents/data/models/document_model.dart';
 import 'package:doc_scanner/features/documents/domain/entities/document.dart';
 import 'package:doc_scanner/features/documents/domain/repositories/document_repository.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
 class DocumentRepositoryImpl implements DocumentRepository {
-  final Box? _box; // Injected for testing, or opened internally
+  final Box<DocumentModel> _documentBox;
 
-  DocumentRepositoryImpl([this._box]);
-
-  Future<Box> get _documentBox async {
-    if (_box != null) return _box;
-    if (Hive.isBoxOpen(AppConstants.documentsBox)) {
-      return Hive.box(AppConstants.documentsBox);
-    }
-    return await Hive.openBox(AppConstants.documentsBox);
-  }
+  DocumentRepositoryImpl(this._documentBox);
 
   @override
   Future<Result<void>> saveDocument(Document document) async {
+    debugPrint(
+      "DEBUG: [DocumentRepositoryImpl] saveDocument starting for ID: ${document.id}",
+    );
     try {
-      final box = await _documentBox;
-      await box.put(document.id, document.toMap());
+      final model = DocumentModel.fromEntity(document);
+      debugPrint(
+        "DEBUG: [DocumentRepositoryImpl] Putting model into Hive box...",
+      );
+      await _documentBox.put(model.id, model);
+      debugPrint("DEBUG: [DocumentRepositoryImpl] Hive put successful.");
       return const Right(null);
     } catch (e) {
+      debugPrint(
+        "DEBUG: [DocumentRepositoryImpl] EXCEPTION during Hive save: $e",
+      );
       return Left(StorageException(e.toString()));
     }
   }
@@ -33,20 +36,9 @@ class DocumentRepositoryImpl implements DocumentRepository {
   @override
   Future<Result<List<Document>>> getDocuments() async {
     try {
-      final box = await _documentBox;
-      final documents = box.values
-          .map((e) {
-            if (e is Map) {
-              return Document.fromMap(Map<String, dynamic>.from(e));
-            }
-            return null; // Handle unexpected types
-          })
-          .whereType<Document>()
-          .toList();
-
+      final documents = _documentBox.values.toList();
       // Sort by modifiedAt descending
       documents.sort((a, b) => b.modifiedAt.compareTo(a.modifiedAt));
-
       return Right(documents);
     } catch (e) {
       return Left(StorageException(e.toString()));
@@ -55,25 +47,50 @@ class DocumentRepositoryImpl implements DocumentRepository {
 
   @override
   Future<Result<Document?>> getDocumentById(String id) async {
-    // Implementation
-    return const Right(null);
+    try {
+      final document = _documentBox.get(id);
+      return Right(document);
+    } catch (e) {
+      return Left(StorageException(e.toString()));
+    }
   }
 
   @override
   Future<Result<void>> updateDocument(Document document) async {
-    // Implementation
-    return const Right(null);
+    try {
+      final model = DocumentModel.fromEntity(document);
+      await _documentBox.put(model.id, model);
+      return const Right(null);
+    } catch (e) {
+      return Left(StorageException(e.toString()));
+    }
   }
 
   @override
   Future<Result<void>> deleteDocument(String id) async {
-    // Implementation
-    return const Right(null);
+    try {
+      await _documentBox.delete(id);
+      return const Right(null);
+    } catch (e) {
+      return Left(StorageException(e.toString()));
+    }
   }
 
   @override
   Future<Result<List<Document>>> searchDocuments(String query) async {
-    // Implementation
-    return const Right([]);
+    try {
+      final documents = _documentBox.values.where((doc) {
+        final titleMatch = doc.name.toLowerCase().contains(query.toLowerCase());
+        final tagMatch = doc.tags.any(
+          (tag) => tag.toLowerCase().contains(query.toLowerCase()),
+        );
+        return titleMatch || tagMatch;
+      }).toList();
+      // Sort by modifiedAt descending
+      documents.sort((a, b) => b.modifiedAt.compareTo(a.modifiedAt));
+      return Right(documents);
+    } catch (e) {
+      return Left(StorageException(e.toString()));
+    }
   }
 }

@@ -1,6 +1,6 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:cunning_document_scanner/cunning_document_scanner.dart';
+import 'package:flutter_doc_scanner/flutter_doc_scanner.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 class CameraScreen extends StatefulWidget {
   const CameraScreen({super.key});
@@ -11,21 +11,49 @@ class CameraScreen extends StatefulWidget {
 
 class _CameraScreenState extends State<CameraScreen> {
   Future<void> _startScan() async {
-    try {
-      final List<String>? pictures = await CunningDocumentScanner.getPictures(
-        
-      isGalleryImportAllowed: true,
-    
-      );
-
-      if (mounted && pictures != null && pictures.isNotEmpty) {
-        // Return the first picture (assuming single scan for MVP, or return list if architecture supports it)
-        Navigator.pop(context, pictures.first);
-      } else if (mounted) {
-        // User cancelled
+    debugPrint("DEBUG: [CameraScreen] Requesting permissions...");
+    final status = await Permission.camera.request();
+    if (status != PermissionStatus.granted) {
+      debugPrint("DEBUG: [CameraScreen] Camera permission denied: $status");
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Permission caméra refusée')),
+        );
         Navigator.pop(context);
       }
+      return;
+    }
+
+    debugPrint(
+      "DEBUG: [CameraScreen] Starting FlutterDocScanner().getScannedDocumentAsImages()...",
+    );
+    try {
+      final Map<dynamic, dynamic>? result = await FlutterDocScanner()
+          .getScannedDocumentAsImages();
+      debugPrint("DEBUG: [CameraScreen] FlutterDocScanner returned: $result");
+
+      if (mounted) {
+        if (result != null && result.containsKey("images")) {
+          final List<dynamic> images = result["images"];
+          if (images.isNotEmpty) {
+            final String firstImagePath = images.first.toString();
+            debugPrint(
+              "DEBUG: [CameraScreen] Success! Popping with image: $firstImagePath",
+            );
+            Navigator.pop(context, firstImagePath);
+          } else {
+            debugPrint("DEBUG: [CameraScreen] Images list is empty.");
+            Navigator.pop(context);
+          }
+        } else {
+          debugPrint(
+            "DEBUG: [CameraScreen] Result is null or doesn't contain 'images'.",
+          );
+          Navigator.pop(context);
+        }
+      }
     } catch (e) {
+      debugPrint("DEBUG: [CameraScreen] Error during scan: $e");
       if (mounted) {
         ScaffoldMessenger.of(
           context,
@@ -49,24 +77,26 @@ class _CameraScreenState extends State<CameraScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.black,
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const CircularProgressIndicator(),
-            const SizedBox(height: 20),
-            Text(
-              "Démarrage du scanner...",
-              style: Theme.of(
-                context,
-              ).textTheme.bodyLarge?.copyWith(color: Colors.white),
-            ),
-            const SizedBox(height: 20),
-            ElevatedButton(
-              onPressed: _startScan,
-              child: const Text("Réessayer"),
-            ),
-          ],
+      body: SafeArea(
+        child: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const CircularProgressIndicator(),
+              const SizedBox(height: 20),
+              Text(
+                "Démarrage du scanner...",
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyLarge?.copyWith(color: Colors.white),
+              ),
+              const SizedBox(height: 20),
+              ElevatedButton(
+                onPressed: _startScan,
+                child: const Text("Réessayer"),
+              ),
+            ],
+          ),
         ),
       ),
     );

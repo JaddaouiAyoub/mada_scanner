@@ -44,7 +44,7 @@ dependencies:
   camera: ^0.10.5+7
   image_picker: ^1.0.7
   image: ^4.1.7
-  cunning_document_scanner: ^1.4.0
+  flutter_doc_scanner: ^0.0.17
   image_cropper: ^8.0.2
   
   # PDF Generation
@@ -60,7 +60,7 @@ dependencies:
   google_mlkit_text_recognition: ^0.11.0
   
   # Permissions
-
+  permission_handler: ^11.3.1
   
   # Sharing & Export
   share_plus: ^7.2.2

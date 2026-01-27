@@ -20,6 +20,9 @@ class _CropScreenState extends State<CropScreen> {
   }
 
   Future<void> _cropImage() async {
+    debugPrint(
+      "DEBUG: [CropScreen] _cropImage called for: ${widget.imagePath}",
+    );
     try {
       final croppedFile = await ImageCropper().cropImage(
         sourcePath: widget.imagePath,
@@ -37,27 +40,30 @@ class _CropScreenState extends State<CropScreen> {
       );
 
       if (croppedFile != null) {
+        debugPrint(
+          "DEBUG: [CropScreen] Image cropped successfully: ${croppedFile.path}",
+        );
         if (mounted) {
-          UIHelpers.showSnackBar(context, 'Image cropped successfully');
-          // Return the cropped path
-          // Navigator.pop(context, croppedFile.path);
-
-          Navigator.push(
+          debugPrint("DEBUG: [CropScreen] Navigating to EditPageScreen...");
+          final editedPath = await Navigator.push(
             context,
             MaterialPageRoute(
-              builder: (context) => EditPageScreen(
-                imagePath: croppedFile.path,
-                onSave: (path) {
-                  // Pass the final processed image back to home/origin
-                  Navigator.pop(context); // Pop Edit Screen
-                  Navigator.pop(context, path); // Pop Crop Screen with result
-                },
-              ),
+              builder: (context) => EditPageScreen(imagePath: croppedFile.path),
             ),
           );
+
+          debugPrint(
+            "DEBUG: [CropScreen] EditPageScreen returned: $editedPath",
+          );
+          if (editedPath != null && mounted) {
+            Navigator.pop(context, editedPath);
+          }
         }
+      } else {
+        debugPrint("DEBUG: [CropScreen] Cropping cancelled by user.");
       }
     } catch (e) {
+      debugPrint("DEBUG: [CropScreen] Error during cropping: $e");
       if (mounted) {
         UIHelpers.showSnackBar(context, 'Cropping failed: $e', isError: true);
       }
@@ -95,10 +101,12 @@ class _CropScreenState extends State<CropScreen> {
           ),
         ],
       ),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(16.0),
-          child: Image.file(File(widget.imagePath), fit: BoxFit.contain),
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: Image.file(File(widget.imagePath), fit: BoxFit.contain),
+          ),
         ),
       ),
       bottomNavigationBar: BottomAppBar(

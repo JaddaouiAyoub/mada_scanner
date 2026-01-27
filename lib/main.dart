@@ -4,12 +4,21 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'core/themes/app_theme.dart';
 import 'features/folders/presentation/screens/home_screen.dart';
+import 'features/documents/data/models/document_model.dart';
+import 'features/documents/data/models/document_page_model.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   // Initialize Hive for local storage
   await Hive.initFlutter();
+
+  // Register adapters
+  Hive.registerAdapter(DocumentModelAdapter());
+  Hive.registerAdapter(DocumentPageModelAdapter());
+
+  // Open boxes
+  await Hive.openBox<DocumentModel>('documents');
 
   // Set preferred orientations
   await SystemChrome.setPreferredOrientations([
@@ -33,7 +42,7 @@ class DocScannerApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return MaterialApp(
-      title: 'Doc Scanner',
+      title: 'Mada Scanner',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,

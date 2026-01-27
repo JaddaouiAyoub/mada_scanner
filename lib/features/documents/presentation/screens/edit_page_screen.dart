@@ -4,13 +4,8 @@ import 'package:doc_scanner/core/utils/ui_helpers.dart';
 
 class EditPageScreen extends StatefulWidget {
   final String imagePath;
-  final Function(String path) onSave;
 
-  const EditPageScreen({
-    super.key,
-    required this.imagePath,
-    required this.onSave,
-  });
+  const EditPageScreen({super.key, required this.imagePath});
 
   @override
   State<EditPageScreen> createState() => _EditPageScreenState();
@@ -48,21 +43,22 @@ class _EditPageScreenState extends State<EditPageScreen> {
           IconButton(
             icon: const Icon(Icons.check),
             onPressed: () {
-              widget.onSave(_currentImagePath);
-              Navigator.pop(context);
+              Navigator.pop(context, _currentImagePath);
             },
           ),
         ],
       ),
-      body: Column(
-        children: [
-          Expanded(
-            child: Center(
-              child: Image.file(File(_currentImagePath), fit: BoxFit.contain),
+      body: SafeArea(
+        child: Column(
+          children: [
+            Expanded(
+              child: Center(
+                child: Image.file(File(_currentImagePath), fit: BoxFit.contain),
+              ),
             ),
-          ),
-          _buildFilterSelector(),
-        ],
+            _buildFilterSelector(),
+          ],
+        ),
       ),
     );
   }
