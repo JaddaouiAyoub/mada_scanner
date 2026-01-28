@@ -64,7 +64,7 @@ class PdfRepositoryImpl implements PdfRepository {
           // Maintain A4 width but adjust height to match aspect ratio exactly
           pageFormat = PdfPageFormat(
             PdfPageFormat.a4.width,
-            PdfPageFormat.a4.height,
+            PdfPageFormat.a4.width / aspectRatio,
             marginAll: 0,
           );
         }
@@ -75,7 +75,7 @@ class PdfRepositoryImpl implements PdfRepository {
             pageFormat: pageFormat,
             margin: const pw.EdgeInsets.all(0),
             build: (pw.Context context) {
-              return pw.Image(image, fit: pw.BoxFit.cover);
+              return pw.Image(image, fit: pw.BoxFit.fill);
             },
           ),
         );

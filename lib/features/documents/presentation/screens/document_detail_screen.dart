@@ -6,6 +6,8 @@ import '../../../../core/providers/repository_providers.dart';
 import '../../domain/entities/document.dart';
 import 'review_document_screen.dart';
 import '../../../../core/utils/path_utils.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:path/path.dart' as p;
 
 class DocumentDetailScreen extends ConsumerStatefulWidget {
   final Document document;
@@ -51,19 +53,48 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
   }
 
   Future<void> _onShare() async {
-    // TODO: Implement PDF generation for sharing if not already saved as PDF file available
-    // For now, we reuse the PdfRepository to generate a temp PDF or use the one if we saved the path (we didn't save PDF path in Document entity yet, usually re-generate or store it)
-    // Let's generate a temp one for sharing
+    final scaffoldMessenger = ScaffoldMessenger.of(context);
     try {
       final pdfRepo = ref.read(pdfRepositoryProvider);
-      // We don't have a temp path easily, let's just show a toast for now or implement properly
-      // Actually user wants "Create and Share".
-      // Existing code has logic in SaveDocumentScreen, but here we view existing doc.
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Partage à implémenter (PDF Gen)")),
-      );
+      String? pdfPath = widget.document.pdfPath;
+
+      // If no pdfPath or file doesn't exist, generate a temp one
+      if (pdfPath == null || !await File(pdfPath).exists()) {
+        scaffoldMessenger.showSnackBar(
+          const SnackBar(content: Text("Génération du PDF pour le partage...")),
+        );
+
+        final tempDir = await getTemporaryDirectory();
+        final fileName =
+            "${widget.document.name.replaceAll(' ', '_')}_${DateTime.now().millisecondsSinceEpoch}.pdf";
+        final tempPdfPath = p.join(tempDir.path, fileName);
+
+        final imagePaths = widget.document.pages
+            .map((p) => p.imagePath)
+            .toList();
+        final result = await pdfRepo.generatePdf(imagePaths, tempPdfPath);
+
+        await result.fold(
+          (failure) async {
+            scaffoldMessenger.showSnackBar(
+              SnackBar(
+                content: Text(
+                  "Erreur lors de la génération: ${failure.message}",
+                ),
+              ),
+            );
+          },
+          (generatedPath) async {
+            await pdfRepo.sharePdf(generatedPath);
+          },
+        );
+      } else {
+        await pdfRepo.sharePdf(pdfPath);
+      }
     } catch (e) {
-      // ...
+      scaffoldMessenger.showSnackBar(
+        SnackBar(content: Text("Une erreur est survenue lors du partage: $e")),
+      );
     }
   }
 
