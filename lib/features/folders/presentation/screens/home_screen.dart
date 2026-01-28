@@ -3,6 +3,8 @@ import 'package:image_picker/image_picker.dart';
 import '../../../../features/camera/presentation/screens/camera_screen.dart';
 import '../../../../features/documents/presentation/screens/review_document_screen.dart';
 import '../../../../core/utils/path_utils.dart';
+import '../../../../core/utils/ui_helpers.dart';
+import '../../../../core/widgets/favorite_button.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/providers/repository_providers.dart';
@@ -312,13 +314,20 @@ class RecentDocumentsView extends ConsumerWidget {
             subtitle: Text(
               'Le ${doc.createdAt.day}/${doc.createdAt.month} à ${doc.createdAt.hour}:${doc.createdAt.minute}',
             ),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: FavoriteButton(document: doc),
             onTap: () {
               Navigator.push(
                 context,
                 MaterialPageRoute(
                   builder: (context) => DocumentDetailScreen(document: doc),
                 ),
+              );
+            },
+            onLongPress: () {
+              UIHelpers.showDocumentActions(
+                context: context,
+                ref: ref,
+                document: doc,
               );
             },
           ),
@@ -328,23 +337,68 @@ class RecentDocumentsView extends ConsumerWidget {
   }
 }
 
-class FavoritesView extends StatelessWidget {
+class FavoritesView extends ConsumerWidget {
   const FavoritesView({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return const Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.favorite, size: 80, color: Colors.grey),
-          SizedBox(height: 16),
-          Text(
-            'No favorites yet',
-            style: TextStyle(fontSize: 18, color: Colors.grey),
-          ),
-        ],
-      ),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final docsAsync = ref.watch(documentsStreamProvider);
+
+    return docsAsync.when(
+      data: (docs) {
+        final favorites = docs.where((doc) => doc.isFavorite).toList();
+
+        if (favorites.isEmpty) {
+          return const Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.favorite_border, size: 80, color: Colors.grey),
+                SizedBox(height: 16),
+                Text(
+                  'Aucun favori pour le moment',
+                  style: TextStyle(fontSize: 18, color: Colors.grey),
+                ),
+              ],
+            ),
+          );
+        }
+
+        return ListView.builder(
+          padding: const EdgeInsets.all(8),
+          itemCount: favorites.length,
+          itemBuilder: (context, index) {
+            final doc = favorites[index];
+            return Card(
+              child: ListTile(
+                leading: const Icon(Icons.picture_as_pdf, color: Colors.red),
+                title: Text(doc.name),
+                subtitle: Text(
+                  'Le ${doc.createdAt.day}/${doc.createdAt.month} à ${doc.createdAt.hour}:${doc.createdAt.minute}',
+                ),
+                trailing: FavoriteButton(document: doc),
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => DocumentDetailScreen(document: doc),
+                    ),
+                  );
+                },
+                onLongPress: () {
+                  UIHelpers.showDocumentActions(
+                    context: context,
+                    ref: ref,
+                    document: doc,
+                  );
+                },
+              ),
+            );
+          },
+        );
+      },
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (e, s) => Center(child: Text('Erreur: $e')),
     );
   }
 }
