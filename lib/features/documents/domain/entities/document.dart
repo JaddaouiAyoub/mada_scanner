@@ -11,6 +11,7 @@ class Document extends Equatable {
   final bool isFavorite;
   final DateTime createdAt;
   final DateTime modifiedAt;
+  final String? pdfPath;
 
   const Document({
     required this.id,
@@ -21,6 +22,7 @@ class Document extends Equatable {
     this.isFavorite = false,
     required this.createdAt,
     required this.modifiedAt,
+    this.pdfPath,
   });
 
   Document copyWith({
@@ -32,6 +34,7 @@ class Document extends Equatable {
     bool? isFavorite,
     DateTime? createdAt,
     DateTime? modifiedAt,
+    String? pdfPath,
   }) {
     return Document(
       id: id ?? this.id,
@@ -42,6 +45,7 @@ class Document extends Equatable {
       isFavorite: isFavorite ?? this.isFavorite,
       createdAt: createdAt ?? this.createdAt,
       modifiedAt: modifiedAt ?? this.modifiedAt,
+      pdfPath: pdfPath ?? this.pdfPath,
     );
   }
 
@@ -55,6 +59,7 @@ class Document extends Equatable {
       'isFavorite': isFavorite,
       'createdAt': createdAt.toIso8601String(),
       'modifiedAt': modifiedAt.toIso8601String(),
+      'pdfPath': pdfPath,
     };
   }
 
@@ -72,6 +77,7 @@ class Document extends Equatable {
       isFavorite: map['isFavorite'] ?? false,
       createdAt: DateTime.parse(map['createdAt']),
       modifiedAt: DateTime.parse(map['modifiedAt']),
+      pdfPath: map['pdfPath'],
     );
   }
 
@@ -87,5 +93,6 @@ class Document extends Equatable {
     isFavorite,
     createdAt,
     modifiedAt,
+    pdfPath,
   ];
 }

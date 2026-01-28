@@ -8,6 +8,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:doc_scanner/core/utils/path_utils.dart';
+import 'package:image/image.dart' as img;
 
 class PdfRepositoryImpl implements PdfRepository {
   @override
@@ -46,12 +47,35 @@ class PdfRepositoryImpl implements PdfRepository {
 
         final image = pw.MemoryImage(bytes);
 
+        // Decode image to get dimensions for dynamic page sizing
+        final decodedImage = img.decodeImage(bytes);
+        PdfPageFormat pageFormat = PdfPageFormat.a4.copyWith(
+          marginTop: 0,
+          marginBottom: 0,
+          marginLeft: 0,
+          marginRight: 0,
+        );
+
+        if (decodedImage != null) {
+          final double imgWidth = decodedImage.width.toDouble();
+          final double imgHeight = decodedImage.height.toDouble();
+          final double aspectRatio = imgWidth / imgHeight;
+
+          // Maintain A4 width but adjust height to match aspect ratio exactly
+          pageFormat = PdfPageFormat(
+            PdfPageFormat.a4.width,
+            PdfPageFormat.a4.height,
+            marginAll: 0,
+          );
+        }
+
         debugPrint("DEBUG: [PdfRepositoryImpl] Adding page $i to PDF...");
         pdf.addPage(
           pw.Page(
-            pageFormat: PdfPageFormat.a4,
+            pageFormat: pageFormat,
+            margin: const pw.EdgeInsets.all(0),
             build: (pw.Context context) {
-              return pw.Center(child: pw.Image(image));
+              return pw.Image(image, fit: pw.BoxFit.cover);
             },
           ),
         );

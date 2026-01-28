@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/providers/repository_providers.dart';
 import '../../domain/entities/document.dart';
 import 'review_document_screen.dart';
+import '../../../../core/utils/path_utils.dart';
 
 class DocumentDetailScreen extends ConsumerStatefulWidget {
   final Document document;
@@ -70,60 +71,62 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
   Widget build(BuildContext context) {
     final pages = widget.document.pages;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.document.name),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.edit),
-            onPressed: _onEdit,
-            tooltip: 'Modifier',
-          ),
-          IconButton(
-            icon: const Icon(Icons.share),
-            onPressed: _onShare,
-            tooltip: 'Partager',
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          Expanded(
-            child: PageView.builder(
-              controller: _pageController,
-              itemCount: pages.length,
-              onPageChanged: (index) {
-                setState(() {
-                  _currentIndex = index;
-                });
-              },
-              itemBuilder: (context, index) {
-                final page = pages[index];
-                return Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4.0),
-                  child: Card(
-                    elevation: 4,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: Image.file(
-                      File(page.imagePath),
-                      fit: BoxFit.contain,
-                    ),
-                  ),
-                );
-              },
+    return SafeArea(
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(widget.document.name),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.edit),
+              onPressed: _onEdit,
+              tooltip: 'Modifier',
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: Text(
-              "Page ${_currentIndex + 1} / ${pages.length}",
-              style: Theme.of(context).textTheme.titleMedium,
+            IconButton(
+              icon: const Icon(Icons.share),
+              onPressed: _onShare,
+              tooltip: 'Partager',
             ),
-          ),
-        ],
+          ],
+        ),
+        body: Column(
+          children: [
+            Expanded(
+              child: PageView.builder(
+                controller: _pageController,
+                itemCount: pages.length,
+                onPageChanged: (index) {
+                  setState(() {
+                    _currentIndex = index;
+                  });
+                },
+                itemBuilder: (context, index) {
+                  final page = pages[index];
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 2.0),
+                    child: Card(
+                      elevation: 4,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: Image.file(
+                        File(PathUtils.normalizePath(page.imagePath)),
+                        fit: BoxFit.contain,
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: Text(
+                "Page ${_currentIndex + 1} / ${pages.length}",
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -234,22 +234,26 @@ class _ReviewDocumentScreenState extends State<ReviewDocumentScreen> {
                   duration: const Duration(milliseconds: 300),
                   child: Card(
                     elevation: 4,
+                    color: Colors.white,
                     margin: const EdgeInsets.symmetric(
                       horizontal: 4,
-                      vertical: 20,
+                      vertical: 5,
                     ),
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
                         ClipRRect(
                           borderRadius: BorderRadius.circular(4),
-                          child: Image.file(
-                            File(_imagePaths[index]),
-                            fit: BoxFit.contain,
+                          child: Padding(
+                            padding: const EdgeInsets.all(8.0),
+                            child: Image.file(
+                              File(PathUtils.normalizePath(_imagePaths[index])),
+                              fit: BoxFit.scaleDown,
+                            ),
                           ),
                         ),
                         Positioned(
-                          top: 8,
+                          top: 0,
                           right: 8,
                           child: Container(
                             decoration: BoxDecoration(

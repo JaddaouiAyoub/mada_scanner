@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:image_cropper/image_cropper.dart';
 import '../../../documents/presentation/screens/edit_page_screen.dart';
 import 'package:doc_scanner/core/utils/ui_helpers.dart';
+import 'package:doc_scanner/core/utils/path_utils.dart';
 
 class CropScreen extends StatefulWidget {
   final String imagePath;
@@ -25,7 +26,7 @@ class _CropScreenState extends State<CropScreen> {
     );
     try {
       final croppedFile = await ImageCropper().cropImage(
-        sourcePath: widget.imagePath,
+        sourcePath: PathUtils.normalizePath(widget.imagePath),
         uiSettings: [
           AndroidUiSettings(
             toolbarTitle: 'Crop Document',
@@ -105,7 +106,10 @@ class _CropScreenState extends State<CropScreen> {
         child: Center(
           child: Padding(
             padding: const EdgeInsets.all(16.0),
-            child: Image.file(File(widget.imagePath), fit: BoxFit.contain),
+            child: Image.file(
+              File(PathUtils.normalizePath(widget.imagePath)),
+              fit: BoxFit.cover,
+            ),
           ),
         ),
       ),

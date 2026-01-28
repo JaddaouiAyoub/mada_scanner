@@ -22,6 +22,8 @@ class DocumentModel extends Document {
   final DateTime createdAt;
   @HiveField(7)
   final DateTime modifiedAt;
+  @HiveField(8)
+  final String? pdfPath;
 
   const DocumentModel({
     required this.id,
@@ -32,6 +34,7 @@ class DocumentModel extends Document {
     required this.isFavorite,
     required this.createdAt,
     required this.modifiedAt,
+    this.pdfPath,
   }) : super(
          id: id,
          name: name,
@@ -41,6 +44,7 @@ class DocumentModel extends Document {
          isFavorite: isFavorite,
          createdAt: createdAt,
          modifiedAt: modifiedAt,
+         pdfPath: pdfPath,
        );
 
   factory DocumentModel.fromEntity(Document doc) {
@@ -53,6 +57,7 @@ class DocumentModel extends Document {
       isFavorite: doc.isFavorite,
       createdAt: doc.createdAt,
       modifiedAt: doc.modifiedAt,
+      pdfPath: doc.pdfPath,
     );
   }
 }

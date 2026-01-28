@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:doc_scanner/core/utils/ui_helpers.dart';
+import 'package:doc_scanner/core/utils/path_utils.dart';
 
 class EditPageScreen extends StatefulWidget {
   final String imagePath;
@@ -53,7 +54,10 @@ class _EditPageScreenState extends State<EditPageScreen> {
           children: [
             Expanded(
               child: Center(
-                child: Image.file(File(_currentImagePath), fit: BoxFit.contain),
+                child: Image.file(
+                  File(PathUtils.normalizePath(_currentImagePath)),
+                  fit: BoxFit.cover,
+                ),
               ),
             ),
             _buildFilterSelector(),

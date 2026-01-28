@@ -8,6 +8,7 @@ import '../../../../core/providers/repository_providers.dart';
 import '../../domain/entities/document.dart';
 import '../../domain/entities/document_page.dart';
 import '../../../../features/folders/domain/entities/folder.dart';
+import '../../../../core/utils/path_utils.dart';
 
 class SaveDocumentScreen extends ConsumerStatefulWidget {
   final List<String> imagePaths;
@@ -45,7 +46,7 @@ class _SaveDocumentScreenState extends ConsumerState<SaveDocumentScreen> {
     super.initState();
     _nameController.text =
         widget.initialName ?? 'Doc_${DateTime.now().millisecondsSinceEpoch}';
-    _selectedFolderId = widget.initialFolderId;
+    _selectedFolderId = widget.initialFolderId ?? 'root';
     _isFavorite = widget.initialIsFavorite;
   }
 
@@ -148,7 +149,7 @@ class _SaveDocumentScreenState extends ConsumerState<SaveDocumentScreen> {
           final pages = widget.imagePaths.asMap().entries.map((entry) {
             return DocumentPage(
               id: const Uuid().v4(),
-              imagePath: entry.value,
+              imagePath: PathUtils.normalizePath(entry.value),
               order: entry.key,
               createdAt: now,
             );
@@ -162,9 +163,10 @@ class _SaveDocumentScreenState extends ConsumerState<SaveDocumentScreen> {
             isFavorite: _isFavorite,
             createdAt: now,
             modifiedAt: now,
+            pdfPath: path,
           );
           debugPrint(
-            "DEBUG: [SaveDocumentScreen] Created Document entity: ${document.id} with ${pages.length} pages",
+            "DEBUG: [SaveDocumentScreen] Created Document entity: ${document.id} with ${pages.length} pages and PDF path: $path",
           );
 
           // 3. Save to Hive
@@ -212,30 +214,79 @@ class _SaveDocumentScreenState extends ConsumerState<SaveDocumentScreen> {
     }
   }
 
+  Future<void> _shareDocument() async {
+    if (widget.imagePaths.isEmpty) return;
+
+    setState(() => _isSaving = true);
+    try {
+      final pdfRepo = ref.read(pdfRepositoryProvider);
+      final cacheDir = await getTemporaryDirectory();
+      final tempPdfPath = p.join(
+        cacheDir.path,
+        '${_nameController.text}_share.pdf',
+      );
+
+      final pdfResult = await pdfRepo.generatePdf(
+        widget.imagePaths,
+        tempPdfPath,
+      );
+
+      await pdfResult.fold(
+        (failure) async {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Erreur PDF: ${failure.message}')),
+            );
+          }
+        },
+        (path) async {
+          await pdfRepo.sharePdf(path);
+        },
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Erreur: $e')));
+      }
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Enregistrer le document')),
+      appBar: AppBar(
+        title: const Text('Enregistrer le document'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.share),
+            onPressed: _isSaving ? null : _shareDocument,
+            tooltip: 'Partager le PDF',
+          ),
+        ],
+      ),
       body: SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(16.0),
           child: Column(
             children: [
-              Expanded(
-                child: GridView.builder(
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    crossAxisSpacing: 10,
-                    mainAxisSpacing: 10,
-                  ),
-                  itemCount: widget.imagePaths.length,
-                  itemBuilder: (context, index) {
-                    return Image.file(
-                      File(widget.imagePaths[index]),
-                      fit: BoxFit.cover,
-                    );
-                  },
+              GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  crossAxisSpacing: 10,
+                  mainAxisSpacing: 10,
                 ),
+                itemCount: widget.imagePaths.length,
+                itemBuilder: (context, index) {
+                  return Image.file(
+                    File(PathUtils.normalizePath(widget.imagePaths[index])),
+                    fit: BoxFit.cover,
+                  );
+                },
               ),
               const SizedBox(height: 20),
               TextField(
@@ -264,7 +315,7 @@ class _SaveDocumentScreenState extends ConsumerState<SaveDocumentScreen> {
                               ),
                               items: [
                                 const DropdownMenuItem(
-                                  value: null,
+                                  value: 'root',
                                   child: Text("Aucun (Racine)"),
                                 ),
                                 ...folders.map(
@@ -310,6 +361,16 @@ class _SaveDocumentScreenState extends ConsumerState<SaveDocumentScreen> {
                   child: _isSaving
                       ? const CircularProgressIndicator()
                       : const Text('ENREGISTRER PDF'),
+                ),
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                height: 50,
+                child: OutlinedButton.icon(
+                  onPressed: _isSaving ? null : _shareDocument,
+                  icon: const Icon(Icons.share),
+                  label: const Text('PARTAGER PDF'),
                 ),
               ),
             ],
