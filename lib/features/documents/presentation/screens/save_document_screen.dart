@@ -8,12 +8,22 @@ import '../../../../core/providers/repository_providers.dart';
 import '../../domain/entities/document.dart';
 import '../../domain/entities/document_page.dart';
 import '../../../../features/folders/domain/entities/folder.dart';
-import '../../../../features/folders/domain/repositories/folder_repository.dart';
 
 class SaveDocumentScreen extends ConsumerStatefulWidget {
   final List<String> imagePaths;
+  final String? documentId;
+  final String? initialName;
+  final String? initialFolderId;
+  final bool initialIsFavorite;
 
-  const SaveDocumentScreen({super.key, required this.imagePaths});
+  const SaveDocumentScreen({
+    super.key,
+    required this.imagePaths,
+    this.documentId,
+    this.initialName,
+    this.initialFolderId,
+    this.initialIsFavorite = false,
+  });
 
   @override
   ConsumerState<SaveDocumentScreen> createState() => _SaveDocumentScreenState();
@@ -33,7 +43,10 @@ class _SaveDocumentScreenState extends ConsumerState<SaveDocumentScreen> {
   @override
   void initState() {
     super.initState();
-    _nameController.text = 'Doc_${DateTime.now().millisecondsSinceEpoch}';
+    _nameController.text =
+        widget.initialName ?? 'Doc_${DateTime.now().millisecondsSinceEpoch}';
+    _selectedFolderId = widget.initialFolderId;
+    _isFavorite = widget.initialIsFavorite;
   }
 
   Future<void> _createNewFolder() async {
@@ -128,7 +141,7 @@ class _SaveDocumentScreenState extends ConsumerState<SaveDocumentScreen> {
             "DEBUG: [SaveDocumentScreen] PDF generated successfully at: $path",
           );
           // 2. Create Document Entity
-          final docId = const Uuid().v4();
+          final docId = widget.documentId ?? const Uuid().v4();
           final now = DateTime.now();
 
           // Create Pages

@@ -8,8 +8,19 @@ import 'package:doc_scanner/core/utils/path_utils.dart';
 
 class ReviewDocumentScreen extends StatefulWidget {
   final List<String> initialImagePaths;
+  final String? documentId;
+  final String? initialName;
+  final String? initialFolderId;
+  final bool initialIsFavorite;
 
-  const ReviewDocumentScreen({super.key, required this.initialImagePaths});
+  const ReviewDocumentScreen({
+    super.key,
+    required this.initialImagePaths,
+    this.documentId,
+    this.initialName,
+    this.initialFolderId,
+    this.initialIsFavorite = false,
+  });
 
   @override
   State<ReviewDocumentScreen> createState() => _ReviewDocumentScreenState();
@@ -175,7 +186,13 @@ class _ReviewDocumentScreenState extends State<ReviewDocumentScreen> {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => SaveDocumentScreen(imagePaths: _imagePaths),
+        builder: (context) => SaveDocumentScreen(
+          imagePaths: _imagePaths,
+          documentId: widget.documentId,
+          initialName: widget.initialName,
+          initialFolderId: widget.initialFolderId,
+          initialIsFavorite: widget.initialIsFavorite,
+        ),
       ),
     );
   }

@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import '../../../../features/camera/presentation/screens/camera_screen.dart';
 import '../../../../features/documents/presentation/screens/review_document_screen.dart';
@@ -6,6 +5,8 @@ import '../../../../core/utils/path_utils.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/providers/repository_providers.dart';
+import '../../../../features/documents/presentation/screens/documents_list_screen.dart';
+import '../../../../features/documents/presentation/screens/document_detail_screen.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -26,47 +27,50 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Doc Scanner'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.search),
-            onPressed: () {
-              // TODO: Navigate to search screen
-            },
-          ),
-        ],
-      ),
-      body: _screens[_selectedIndex],
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () {
-          // TODO: Navigate to camera screen
-          _showScanOptions(context);
-        },
-        icon: const Icon(Icons.add),
-        label: const Text('Scan'),
-      ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _selectedIndex,
-        onTap: (index) {
-          setState(() {
-            _selectedIndex = index;
-          });
-        },
-        items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.folder), label: 'Folders'),
-          BottomNavigationBarItem(icon: Icon(Icons.history), label: 'Recent'),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.favorite),
-            label: 'Favorites',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.settings),
-            label: 'Settings',
-          ),
-        ],
+    return SafeArea(
+      top: true,
+      child: Scaffold(
+        appBar: AppBar(
+          toolbarOpacity: 1,
+          title: const Text('Mada Scanner'),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.search),
+              onPressed: () {
+                // TODO: Navigate to search screen
+              },
+            ),
+          ],
+        ),
+        body: _screens[_selectedIndex],
+        floatingActionButton: FloatingActionButton.extended(
+          onPressed: () {
+            // TODO: Navigate to camera screen
+            _showScanOptions(context);
+          },
+          label: const Icon(Icons.add),
+        ),
+        floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
+        bottomNavigationBar: BottomNavigationBar(
+          currentIndex: _selectedIndex,
+          onTap: (index) {
+            setState(() {
+              _selectedIndex = index;
+            });
+          },
+          items: const [
+            BottomNavigationBarItem(icon: Icon(Icons.folder), label: 'Folders'),
+            BottomNavigationBarItem(icon: Icon(Icons.history), label: 'Recent'),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.favorite),
+              label: 'Favorites',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.settings),
+              label: 'Settings',
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -186,7 +190,12 @@ class FoldersListView extends ConsumerWidget {
             return Card(
               child: InkWell(
                 onTap: () {
-                  // TODO: Navigate to folder contents
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const DocumentsListScreen(),
+                    ),
+                  );
                 },
                 borderRadius: BorderRadius.circular(16),
                 child: Column(
@@ -257,7 +266,12 @@ class RecentDocumentsView extends ConsumerWidget {
             ),
             trailing: const Icon(Icons.chevron_right),
             onTap: () {
-              // TODO: Open PDF viewer
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => DocumentDetailScreen(document: doc),
+                ),
+              );
             },
           ),
         );
