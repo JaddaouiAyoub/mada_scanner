@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import '../../../../features/camera/presentation/screens/camera_screen.dart';
 import '../../../../features/documents/presentation/screens/review_document_screen.dart';
 import '../../../../core/utils/path_utils.dart';
@@ -27,48 +28,48 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return  Scaffold(
-        appBar: AppBar(
-          title: const Text('Mada Scanner'),
-          actions: [
-            IconButton(
-              icon: const Icon(Icons.search),
-              onPressed: () {
-                // TODO: Navigate to search screen
-              },
-            ),
-          ],
-        ),
-        body: _screens[_selectedIndex],
-        floatingActionButton: FloatingActionButton.extended(
-          onPressed: () {
-            // TODO: Navigate to camera screen
-            _showScanOptions(context);
-          },
-          label: const Icon(Icons.add),
-        ),
-        floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
-        bottomNavigationBar: BottomNavigationBar(
-          currentIndex: _selectedIndex,
-          onTap: (index) {
-            setState(() {
-              _selectedIndex = index;
-            });
-          },
-          items: const [
-            BottomNavigationBarItem(icon: Icon(Icons.folder), label: 'Folders'),
-            BottomNavigationBarItem(icon: Icon(Icons.history), label: 'Recent'),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.favorite),
-              label: 'Favorites',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.settings),
-              label: 'Settings',
-            ),
-          ],
-        ),
-      );
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Mada Scanner'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.search),
+            onPressed: () {
+              // TODO: Navigate to search screen
+            },
+          ),
+        ],
+      ),
+      body: _screens[_selectedIndex],
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () {
+          // TODO: Navigate to camera screen
+          _showScanOptions(context);
+        },
+        label: const Icon(Icons.add),
+      ),
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
+      bottomNavigationBar: BottomNavigationBar(
+        currentIndex: _selectedIndex,
+        onTap: (index) {
+          setState(() {
+            _selectedIndex = index;
+          });
+        },
+        items: const [
+          BottomNavigationBarItem(icon: Icon(Icons.folder), label: 'Folders'),
+          BottomNavigationBarItem(icon: Icon(Icons.history), label: 'Recent'),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.favorite),
+            label: 'Favorites',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.settings),
+            label: 'Settings',
+          ),
+        ],
+      ),
+    );
   }
 
   void _showScanOptions(BuildContext context) {
@@ -151,9 +152,26 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ListTile(
               leading: const Icon(Icons.photo_library),
               title: const Text('Import from Gallery'),
-              onTap: () {
-                Navigator.pop(context);
-                // TODO: Import from gallery
+              onTap: () async {
+                final navigator = Navigator.of(context);
+                navigator.pop(); // Close modal
+
+                final ImagePicker picker = ImagePicker();
+                final List<XFile> images = await picker.pickMultiImage();
+
+                if (images.isNotEmpty) {
+                  final normalizedPaths = images
+                      .map((img) => PathUtils.normalizePath(img.path))
+                      .toList();
+
+                  navigator.push(
+                    MaterialPageRoute(
+                      builder: (context) => ReviewDocumentScreen(
+                        initialImagePaths: normalizedPaths,
+                      ),
+                    ),
+                  );
+                }
               },
             ),
           ],

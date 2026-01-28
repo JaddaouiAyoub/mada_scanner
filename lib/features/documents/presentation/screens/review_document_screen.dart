@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:doc_scanner/features/camera/presentation/screens/camera_screen.dart';
 import 'package:doc_scanner/features/camera/presentation/screens/crop_screen.dart';
 import 'package:doc_scanner/features/documents/presentation/screens/save_document_screen.dart';
@@ -39,26 +40,67 @@ class _ReviewDocumentScreenState extends State<ReviewDocumentScreen> {
   }
 
   Future<void> _addPage() async {
-    final result = await Navigator.push(
-      context,
-      MaterialPageRoute(builder: (context) => const CameraScreen()),
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) => Container(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.camera_alt),
+              title: const Text('Scanner avec l\'appareil'),
+              onTap: () async {
+                Navigator.pop(context);
+                final result = await Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (context) => const CameraScreen()),
+                );
+                _handleResult(result);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library),
+              title: const Text('Importer depuis la galerie'),
+              onTap: () async {
+                Navigator.pop(context);
+                final ImagePicker picker = ImagePicker();
+                final List<XFile> images = await picker.pickMultiImage();
+                if (images.isNotEmpty) {
+                  final paths = images
+                      .map((img) => PathUtils.normalizePath(img.path))
+                      .toList();
+                  _handleResult(paths);
+                }
+              },
+            ),
+          ],
+        ),
+      ),
     );
+  }
 
-    if (result != null && result is List<String>) {
+  void _handleResult(dynamic result) {
+    if (result != null) {
       setState(() {
-        _imagePaths.addAll(result);
+        if (result is List<String>) {
+          _imagePaths.addAll(result);
+        } else if (result is String) {
+          _imagePaths.add(result);
+        }
       });
       // Scroll to the new last page
       Future.delayed(const Duration(milliseconds: 300), () {
-        _pageController.animateToPage(
-          _imagePaths.length - 1,
-          duration: const Duration(milliseconds: 500),
-          curve: Curves.easeOut,
-        );
-      });
-    } else if (result != null && result is String) {
-      setState(() {
-        _imagePaths.add(result);
+        if (_pageController.hasClients) {
+          _pageController.animateToPage(
+            _imagePaths.length - 1,
+            duration: const Duration(milliseconds: 500),
+            curve: Curves.easeOut,
+          );
+        }
       });
     }
   }
