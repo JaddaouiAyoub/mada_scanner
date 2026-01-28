@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:uuid/uuid.dart';
 import '../../../../features/camera/presentation/screens/camera_screen.dart';
 import '../../../../features/documents/presentation/screens/review_document_screen.dart';
 import '../../../../core/utils/path_utils.dart';
@@ -10,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/providers/repository_providers.dart';
 import '../../../../features/documents/presentation/screens/documents_list_screen.dart';
 import '../../../../features/documents/presentation/screens/document_detail_screen.dart';
+import '../../domain/entities/folder.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -196,8 +198,9 @@ class FoldersListView extends ConsumerWidget {
       data: (folders) {
         return docsAsync.when(
           data: (docs) {
-            // "Tous les scans" + user folders
+            // "Nouveau Dossier" + "Tous les scans" + user folders
             final allItems = [
+              'add', // Représente le bouton d'ajout
               null, // Représente "Tous les scans"
               ...folders,
             ];
@@ -213,10 +216,17 @@ class FoldersListView extends ConsumerWidget {
               itemCount: allItems.length,
               itemBuilder: (context, index) {
                 final item = allItems[index];
+
+                if (item == 'add') {
+                  return _buildAddFolderCard(context, ref);
+                }
+
                 final isRoot = item == null;
 
-                final String name = isRoot ? 'Tous les scans' : item.name;
-                final String id = isRoot ? 'root' : item.id;
+                final String name = isRoot
+                    ? 'Tous les scans'
+                    : (item as Folder).name;
+                final String id = isRoot ? 'root' : (item as Folder).id;
                 final int count = isRoot
                     ? docs.length
                     : docs.where((d) => d.folderId == id).length;
@@ -275,6 +285,75 @@ class FoldersListView extends ConsumerWidget {
       },
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (e, s) => Center(child: Text('Erreur dossiers: $e')),
+    );
+  }
+
+  Widget _buildAddFolderCard(BuildContext context, WidgetRef ref) {
+    return Card(
+      color: Theme.of(context).colorScheme.primaryContainer.withOpacity(0.3),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(
+          color: Theme.of(context).colorScheme.primary.withOpacity(0.5),
+          style: BorderStyle.solid,
+        ),
+      ),
+      child: InkWell(
+        onTap: () => _showCreateFolderDialog(context, ref),
+        borderRadius: BorderRadius.circular(16),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.create_new_folder,
+              size: 48,
+              color: Theme.of(context).colorScheme.primary,
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'Nouveau Dossier',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showCreateFolderDialog(BuildContext context, WidgetRef ref) {
+    final controller = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Nouveau dossier'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: const InputDecoration(hintText: 'Nom du dossier'),
+          textCapitalization: TextCapitalization.sentences,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Annuler'),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              final name = controller.text.trim();
+              if (name.isNotEmpty) {
+                Navigator.pop(context);
+                final folder = Folder(
+                  id: const Uuid().v4(),
+                  name: name,
+                  createdAt: DateTime.now(),
+                );
+                await ref.read(folderRepositoryProvider).saveFolder(folder);
+              }
+            },
+            child: const Text('Créer'),
+          ),
+        ],
+      ),
     );
   }
 }
