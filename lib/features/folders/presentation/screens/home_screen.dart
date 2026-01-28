@@ -27,11 +27,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      top: true,
-      child: Scaffold(
+    return  Scaffold(
         appBar: AppBar(
-          toolbarOpacity: 1,
           title: const Text('Mada Scanner'),
           actions: [
             IconButton(
@@ -71,8 +68,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ),
           ],
         ),
-      ),
-    );
+      );
   }
 
   void _showScanOptions(BuildContext context) {
@@ -173,58 +169,92 @@ class FoldersListView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final foldersAsync = ref.watch(foldersStreamProvider);
     final docsAsync = ref.watch(documentsStreamProvider);
 
-    return docsAsync.when(
-      data: (docs) {
-        return GridView.builder(
-          padding: const EdgeInsets.all(16),
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            crossAxisSpacing: 16,
-            mainAxisSpacing: 16,
-            childAspectRatio: 1.2,
-          ),
-          itemCount: 1, // Only root folder for now
-          itemBuilder: (context, index) {
-            return Card(
-              child: InkWell(
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => const DocumentsListScreen(),
-                    ),
-                  );
-                },
-                borderRadius: BorderRadius.circular(16),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      Icons.folder,
-                      size: 64,
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
-                    const SizedBox(height: 12),
-                    const Text(
-                      'Tous les scans',
-                      style: TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '${docs.length} documents',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ],
-                ),
+    return foldersAsync.when(
+      data: (folders) {
+        return docsAsync.when(
+          data: (docs) {
+            // "Tous les scans" + user folders
+            final allItems = [
+              null, // Représente "Tous les scans"
+              ...folders,
+            ];
+
+            return GridView.builder(
+              padding: const EdgeInsets.all(16),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                crossAxisSpacing: 16,
+                mainAxisSpacing: 16,
+                childAspectRatio: 1.1,
               ),
+              itemCount: allItems.length,
+              itemBuilder: (context, index) {
+                final item = allItems[index];
+                final isRoot = item == null;
+
+                final String name = isRoot ? 'Tous les scans' : item.name;
+                final String id = isRoot ? 'root' : item.id;
+                final int count = isRoot
+                    ? docs.length
+                    : docs.where((d) => d.folderId == id).length;
+
+                return Card(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: InkWell(
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => DocumentsListScreen(
+                            folderId: isRoot ? null : id,
+                            title: name,
+                          ),
+                        ),
+                      );
+                    },
+                    borderRadius: BorderRadius.circular(16),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          isRoot ? Icons.all_inbox : Icons.folder,
+                          size: 48,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                        const SizedBox(height: 12),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                          child: Text(
+                            name,
+                            style: const TextStyle(fontWeight: FontWeight.bold),
+                            textAlign: TextAlign.center,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '$count documents',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
             );
           },
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (e, s) => Center(child: Text('Erreur docs: $e')),
         );
       },
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, s) => Center(child: Text('Erreur: $e')),
+      error: (e, s) => Center(child: Text('Erreur dossiers: $e')),
     );
   }
 }

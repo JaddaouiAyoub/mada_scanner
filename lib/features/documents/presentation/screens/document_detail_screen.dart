@@ -102,8 +102,7 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
   Widget build(BuildContext context) {
     final pages = widget.document.pages;
 
-    return SafeArea(
-      child: Scaffold(
+    return Scaffold(
         appBar: AppBar(
           title: Text(widget.document.name),
           actions: [
@@ -158,7 +157,6 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
             ),
           ],
         ),
-      ),
-    );
+      );
   }
 }

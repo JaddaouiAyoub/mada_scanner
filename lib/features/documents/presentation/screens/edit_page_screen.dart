@@ -37,9 +37,7 @@ class _EditPageScreenState extends State<EditPageScreen> {
     return Scaffold(
       backgroundColor: Colors.black,
       appBar: AppBar(
-        title: const Text('Edit Page', style: TextStyle(color: Colors.white)),
-        backgroundColor: Colors.black,
-        iconTheme: const IconThemeData(color: Colors.white),
+        title: const Text('Edit Page'),
         actions: [
           IconButton(
             icon: const Icon(Icons.check),
