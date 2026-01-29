@@ -13,6 +13,9 @@ import 'package:doc_scanner/features/folders/data/repositories/folder_repository
 import 'package:doc_scanner/features/folders/domain/repositories/folder_repository.dart';
 import 'package:doc_scanner/features/folders/domain/entities/folder.dart';
 
+// Search Provider
+final searchQueryProvider = StateProvider<String>((ref) => '');
+
 // Box Providers
 final documentBoxProvider = Provider<Box<DocumentModel>>((ref) {
   return Hive.box<DocumentModel>('documents');
@@ -70,11 +73,28 @@ final foldersStreamProvider = StreamProvider<List<Folder>>((ref) async* {
 
 final recentDocumentsProvider = Provider<List<Document>>((ref) {
   final docsAsync = ref.watch(documentsStreamProvider);
+
   return docsAsync.when(
     data: (docs) {
       final sorted = List<Document>.from(docs);
       sorted.sort((a, b) => b.modifiedAt.compareTo(a.modifiedAt));
       return sorted;
+    },
+    loading: () => [],
+    error: (e, s) => [],
+  );
+});
+
+final filteredDocumentsProvider = Provider<List<Document>>((ref) {
+  final docsAsync = ref.watch(documentsStreamProvider);
+  final searchQuery = ref.watch(searchQueryProvider).toLowerCase();
+
+  return docsAsync.when(
+    data: (docs) {
+      if (searchQuery.isEmpty) return docs;
+      return docs
+          .where((doc) => doc.name.toLowerCase().contains(searchQuery))
+          .toList();
     },
     loading: () => [],
     error: (e, s) => [],

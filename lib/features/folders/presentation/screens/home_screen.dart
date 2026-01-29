@@ -1,3 +1,4 @@
+import 'package:doc_scanner/features/documents/domain/entities/document.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:uuid/uuid.dart';
@@ -22,6 +23,8 @@ class HomeScreen extends ConsumerStatefulWidget {
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   int _selectedIndex = 0;
+  bool _isSearching = false;
+  final TextEditingController _searchController = TextEditingController();
 
   final List<Widget> _screens = [
     const FoldersListView(),
@@ -34,17 +37,39 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Mada Scanner'),
+        title: _isSearching
+            ? TextField(
+                controller: _searchController,
+                autofocus: true,
+                style: const TextStyle(color: Colors.white),
+                decoration: const InputDecoration(
+                  hintText: 'Rechercher...',
+                  hintStyle: TextStyle(color: Colors.white70),
+                  border: InputBorder.none,
+                ),
+                onChanged: (value) {
+                  ref.read(searchQueryProvider.notifier).state = value;
+                },
+              )
+            : const Text('Mada Scanner'),
         actions: [
           IconButton(
-            icon: const Icon(Icons.search),
+            icon: Icon(_isSearching ? Icons.close : Icons.search),
             onPressed: () {
-              // TODO: Navigate to search screen
+              setState(() {
+                if (_isSearching) {
+                  _isSearching = false;
+                  _searchController.clear();
+                  ref.read(searchQueryProvider.notifier).state = '';
+                } else {
+                  _isSearching = true;
+                }
+              });
             },
           ),
         ],
       ),
-      body: _screens[_selectedIndex],
+      body: _isSearching ? const SearchResultsView() : _screens[_selectedIndex],
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () {
           // TODO: Navigate to camera screen
@@ -193,6 +218,7 @@ class FoldersListView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final foldersAsync = ref.watch(foldersStreamProvider);
     final docsAsync = ref.watch(documentsStreamProvider);
+    final searchQuery = ref.watch(searchQueryProvider).toLowerCase();
 
     return foldersAsync.when(
       data: (folders) {
@@ -480,17 +506,24 @@ class RecentDocumentsView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final docs = ref.watch(recentDocumentsProvider);
+    final searchQuery = ref.watch(searchQueryProvider);
 
     if (docs.isEmpty) {
-      return const Center(
+      return Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.history, size: 80, color: Colors.grey),
-            SizedBox(height: 16),
+            Icon(
+              searchQuery.isEmpty ? Icons.history : Icons.search_off,
+              size: 80,
+              color: Colors.grey,
+            ),
+            const SizedBox(height: 16),
             Text(
-              'Aucun document récent',
-              style: TextStyle(fontSize: 18, color: Colors.grey),
+              searchQuery.isEmpty
+                  ? 'Aucun document récent'
+                  : 'Aucun document correspondant',
+              style: const TextStyle(fontSize: 18, color: Colors.grey),
             ),
           ],
         ),
@@ -594,6 +627,70 @@ class FavoritesView extends ConsumerWidget {
       },
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (e, s) => Center(child: Text('Erreur: $e')),
+    );
+  }
+}
+
+class SearchResultsView extends ConsumerWidget {
+  const SearchResultsView({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final docs = ref.watch(filteredDocumentsProvider);
+    final searchQuery = ref.watch(searchQueryProvider);
+
+    if (docs.isEmpty) {
+      return Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.search_off, size: 80, color: Colors.grey),
+            const SizedBox(height: 16),
+            Text(
+              'Aucun document correspondant à "$searchQuery"',
+              style: const TextStyle(fontSize: 18, color: Colors.grey),
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      );
+    }
+
+    // Sort by most recent
+    final sortedDocs = List<Document>.from(docs);
+    sortedDocs.sort((a, b) => b.modifiedAt.compareTo(a.modifiedAt));
+
+    return ListView.builder(
+      padding: const EdgeInsets.all(8),
+      itemCount: sortedDocs.length,
+      itemBuilder: (context, index) {
+        final doc = sortedDocs[index];
+        return Card(
+          child: ListTile(
+            leading: const Icon(Icons.picture_as_pdf, color: Colors.red),
+            title: Text(doc.name),
+            subtitle: Text(
+              'Le ${doc.createdAt.day}/${doc.createdAt.month} à ${doc.createdAt.hour}:${doc.createdAt.minute}',
+            ),
+            trailing: FavoriteButton(document: doc),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => DocumentDetailScreen(document: doc),
+                ),
+              );
+            },
+            onLongPress: () {
+              UIHelpers.showDocumentActions(
+                context: context,
+                ref: ref,
+                document: doc,
+              );
+            },
+          ),
+        );
+      },
     );
   }
 }
