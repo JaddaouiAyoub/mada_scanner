@@ -80,7 +80,7 @@ class AppTheme {
       ),
       textTheme: GoogleFonts.interTextTheme(ThemeData.dark().textTheme),
 
-      scaffoldBackgroundColor: const Color(0xFFffffff),
+      scaffoldBackgroundColor: const Color(0xFF121212),
 
       // AppBar Theme
       appBarTheme: AppBarTheme(

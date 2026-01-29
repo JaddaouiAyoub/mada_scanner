@@ -235,45 +235,91 @@ class FoldersListView extends ConsumerWidget {
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
                   ),
-                  child: InkWell(
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => DocumentsListScreen(
-                            folderId: isRoot ? null : id,
-                            title: name,
+                  child: Stack(
+                    children: [
+                      InkWell(
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => DocumentsListScreen(
+                                folderId: isRoot ? null : id,
+                                title: name,
+                              ),
+                            ),
+                          );
+                        },
+                        borderRadius: BorderRadius.circular(16),
+                        child: Center(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                isRoot ? Icons.all_inbox : Icons.folder,
+                                size: 48,
+                                color: Theme.of(context).colorScheme.primary,
+                              ),
+                              const SizedBox(height: 12),
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8.0,
+                                ),
+                                child: Text(
+                                  name,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                  textAlign: TextAlign.center,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                '$count documents',
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ],
                           ),
                         ),
-                      );
-                    },
-                    borderRadius: BorderRadius.circular(16),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          isRoot ? Icons.all_inbox : Icons.folder,
-                          size: 48,
-                          color: Theme.of(context).colorScheme.primary,
-                        ),
-                        const SizedBox(height: 12),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 8.0),
-                          child: Text(
-                            name,
-                            style: const TextStyle(fontWeight: FontWeight.bold),
-                            textAlign: TextAlign.center,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                      ),
+                      if (!isRoot)
+                        Positioned(
+                          top: 4,
+                          right: 4,
+                          child: PopupMenuButton<String>(
+                            icon: const Icon(Icons.more_vert, size: 20),
+                            onSelected: (value) {
+                              if (value == 'rename') {
+                                _showRenameFolderDialog(
+                                  context,
+                                  ref,
+                                  item as Folder,
+                                );
+                              } else if (value == 'delete') {
+                                _showDeleteFolderConfirmation(
+                                  context,
+                                  ref,
+                                  item as Folder,
+                                );
+                              }
+                            },
+                            itemBuilder: (context) => [
+                              const PopupMenuItem(
+                                value: 'rename',
+                                child: Text('Renommer'),
+                              ),
+                              const PopupMenuItem(
+                                value: 'delete',
+                                child: Text(
+                                  'Supprimer',
+                                  style: TextStyle(color: Colors.red),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                        const SizedBox(height: 4),
-                        Text(
-                          '$count documents',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
+                    ],
                   ),
                 );
               },
@@ -321,11 +367,29 @@ class FoldersListView extends ConsumerWidget {
   }
 
   void _showCreateFolderDialog(BuildContext context, WidgetRef ref) {
-    final controller = TextEditingController();
+    _showFolderDialog(context, ref);
+  }
+
+  void _showRenameFolderDialog(
+    BuildContext context,
+    WidgetRef ref,
+    Folder folder,
+  ) {
+    _showFolderDialog(context, ref, existingFolder: folder);
+  }
+
+  void _showFolderDialog(
+    BuildContext context,
+    WidgetRef ref, {
+    Folder? existingFolder,
+  }) {
+    final controller = TextEditingController(text: existingFolder?.name ?? '');
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Nouveau dossier'),
+        title: Text(
+          existingFolder == null ? 'Nouveau dossier' : 'Renommer le dossier',
+        ),
         content: TextField(
           controller: controller,
           autofocus: true,
@@ -342,15 +406,67 @@ class FoldersListView extends ConsumerWidget {
               final name = controller.text.trim();
               if (name.isNotEmpty) {
                 Navigator.pop(context);
-                final folder = Folder(
-                  id: const Uuid().v4(),
-                  name: name,
-                  createdAt: DateTime.now(),
-                );
-                await ref.read(folderRepositoryProvider).saveFolder(folder);
+                if (existingFolder == null) {
+                  final folder = Folder(
+                    id: const Uuid().v4(),
+                    name: name,
+                    createdAt: DateTime.now(),
+                  );
+                  await ref.read(folderRepositoryProvider).saveFolder(folder);
+                } else {
+                  final updatedFolder = existingFolder.copyWith(name: name);
+                  await ref
+                      .read(folderRepositoryProvider)
+                      .saveFolder(updatedFolder);
+                }
               }
             },
-            child: const Text('Créer'),
+            child: Text(existingFolder == null ? 'Créer' : 'Enregistrer'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showDeleteFolderConfirmation(
+    BuildContext context,
+    WidgetRef ref,
+    Folder folder,
+  ) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Supprimer le dossier ?'),
+        content: Text(
+          'Voulez-vous vraiment supprimer "${folder.name}" ? Les documents qu\'il contient seront déplacés vers la racine.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Annuler'),
+          ),
+          TextButton(
+            onPressed: () async {
+              Navigator.pop(context);
+
+              // Move docs to root
+              final docsAsync = ref.read(documentsStreamProvider);
+              docsAsync.whenData((docs) async {
+                final folderDocs = docs
+                    .where((d) => d.folderId == folder.id)
+                    .toList();
+                for (final doc in folderDocs) {
+                  final updatedDoc = doc.copyWith(folderId: 'root');
+                  await ref
+                      .read(documentRepositoryProvider)
+                      .updateDocument(updatedDoc);
+                }
+              });
+
+              // Delete folder
+              await ref.read(folderRepositoryProvider).deleteFolder(folder.id);
+            },
+            child: const Text('Supprimer', style: TextStyle(color: Colors.red)),
           ),
         ],
       ),
