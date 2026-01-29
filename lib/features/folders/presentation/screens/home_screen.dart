@@ -12,6 +12,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/providers/repository_providers.dart';
 import '../../../../features/documents/presentation/screens/documents_list_screen.dart';
 import '../../../../features/documents/presentation/screens/document_detail_screen.dart';
+import 'package:doc_scanner/core/providers/settings_providers.dart';
+import 'package:doc_scanner/core/utils/localization.dart';
 import '../../domain/entities/folder.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
@@ -35,6 +37,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = ref.watch(appLocalizationsProvider);
     return Scaffold(
       appBar: AppBar(
         title: _isSearching
@@ -42,16 +45,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 controller: _searchController,
                 autofocus: true,
                 style: const TextStyle(color: Colors.white),
-                decoration: const InputDecoration(
-                  hintText: 'Rechercher...',
-                  hintStyle: TextStyle(color: Colors.white70),
+                decoration: InputDecoration(
+                  hintText: l10n.translate('search_hint'),
+                  hintStyle: const TextStyle(color: Colors.white70),
                   border: InputBorder.none,
                 ),
                 onChanged: (value) {
                   ref.read(searchQueryProvider.notifier).state = value;
                 },
               )
-            : const Text('Mada Scanner'),
+            : Text(l10n.translate('app_title')),
         actions: [
           IconButton(
             icon: Icon(_isSearching ? Icons.close : Icons.search),
@@ -72,36 +75,43 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       body: _isSearching ? const SearchResultsView() : _screens[_selectedIndex],
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () {
-          // TODO: Navigate to camera screen
-          _showScanOptions(context);
+          _showScanOptions(context, ref);
         },
         label: const Icon(Icons.add),
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _selectedIndex,
+        type: BottomNavigationBarType.fixed,
         onTap: (index) {
           setState(() {
             _selectedIndex = index;
           });
         },
-        items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.folder), label: 'Folders'),
-          BottomNavigationBarItem(icon: Icon(Icons.history), label: 'Recent'),
+        items: [
           BottomNavigationBarItem(
-            icon: Icon(Icons.favorite),
-            label: 'Favorites',
+            icon: const Icon(Icons.folder),
+            label: l10n.translate('folders'),
           ),
           BottomNavigationBarItem(
-            icon: Icon(Icons.settings),
-            label: 'Settings',
+            icon: const Icon(Icons.history),
+            label: l10n.translate('recent'),
+          ),
+          BottomNavigationBarItem(
+            icon: const Icon(Icons.favorite),
+            label: l10n.translate('favorites'),
+          ),
+          BottomNavigationBarItem(
+            icon: const Icon(Icons.settings),
+            label: l10n.translate('settings'),
           ),
         ],
       ),
     );
   }
 
-  void _showScanOptions(BuildContext context) {
+  void _showScanOptions(BuildContext context, WidgetRef ref) {
+    final l10n = ref.read(appLocalizationsProvider);
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(
@@ -114,14 +124,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           children: [
             ListTile(
               leading: const Icon(Icons.camera_alt),
-              title: const Text('Scan with Camera'),
+              title: Text(l10n.translate('scan_with_camera')),
               onTap: () async {
-                debugPrint(
-                  "DEBUG: [HomeScreen] 'Scan with Camera' tapped. Closing modal.",
-                );
                 final navigator = Navigator.of(context);
-                final messenger = ScaffoldMessenger.of(context);
-
                 navigator.pop(); // Close modal
 
                 debugPrint("DEBUG: [HomeScreen] Navigating to CameraScreen...");
@@ -180,7 +185,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ),
             ListTile(
               leading: const Icon(Icons.photo_library),
-              title: const Text('Import from Gallery'),
+              title: Text(l10n.translate('import_from_gallery')),
               onTap: () async {
                 final navigator = Navigator.of(context);
                 navigator.pop(); // Close modal
@@ -218,7 +223,7 @@ class FoldersListView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final foldersAsync = ref.watch(foldersStreamProvider);
     final docsAsync = ref.watch(documentsStreamProvider);
-    final searchQuery = ref.watch(searchQueryProvider).toLowerCase();
+    final l10n = ref.watch(appLocalizationsProvider);
 
     return foldersAsync.when(
       data: (folders) {
@@ -250,7 +255,7 @@ class FoldersListView extends ConsumerWidget {
                 final isRoot = item == null;
 
                 final String name = isRoot
-                    ? 'Tous les scans'
+                    ? l10n.translate('all_scans')
                     : (item as Folder).name;
                 final String id = isRoot ? 'root' : (item as Folder).id;
                 final int count = isRoot
@@ -302,7 +307,7 @@ class FoldersListView extends ConsumerWidget {
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                '$count documents',
+                                '$count ${l10n.translate('documents_count')}',
                                 style: Theme.of(context).textTheme.bodySmall,
                               ),
                             ],
@@ -321,25 +326,27 @@ class FoldersListView extends ConsumerWidget {
                                   context,
                                   ref,
                                   item as Folder,
+                                  l10n,
                                 );
                               } else if (value == 'delete') {
                                 _showDeleteFolderConfirmation(
                                   context,
                                   ref,
                                   item as Folder,
+                                  l10n,
                                 );
                               }
                             },
                             itemBuilder: (context) => [
-                              const PopupMenuItem(
+                              PopupMenuItem(
                                 value: 'rename',
-                                child: Text('Renommer'),
+                                child: Text(l10n.translate('rename')),
                               ),
-                              const PopupMenuItem(
+                              PopupMenuItem(
                                 value: 'delete',
                                 child: Text(
-                                  'Supprimer',
-                                  style: TextStyle(color: Colors.red),
+                                  l10n.translate('delete'),
+                                  style: const TextStyle(color: Colors.red),
                                 ),
                               ),
                             ],
@@ -352,15 +359,18 @@ class FoldersListView extends ConsumerWidget {
             );
           },
           loading: () => const Center(child: CircularProgressIndicator()),
-          error: (e, s) => Center(child: Text('Erreur docs: $e')),
+          error: (e, s) =>
+              Center(child: Text('${l10n.translate('error_docs')}: $e')),
         );
       },
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, s) => Center(child: Text('Erreur dossiers: $e')),
+      error: (e, s) =>
+          Center(child: Text('${l10n.translate('error_folders')}: $e')),
     );
   }
 
   Widget _buildAddFolderCard(BuildContext context, WidgetRef ref) {
+    final l10n = ref.watch(appLocalizationsProvider);
     return Card(
       color: Theme.of(context).colorScheme.primaryContainer.withOpacity(0.3),
       shape: RoundedRectangleBorder(
@@ -382,9 +392,9 @@ class FoldersListView extends ConsumerWidget {
               color: Theme.of(context).colorScheme.primary,
             ),
             const SizedBox(height: 12),
-            const Text(
-              'Nouveau Dossier',
-              style: TextStyle(fontWeight: FontWeight.bold),
+            Text(
+              l10n.translate('new_folder'),
+              style: const TextStyle(fontWeight: FontWeight.bold),
             ),
           ],
         ),
@@ -393,20 +403,23 @@ class FoldersListView extends ConsumerWidget {
   }
 
   void _showCreateFolderDialog(BuildContext context, WidgetRef ref) {
-    _showFolderDialog(context, ref);
+    final l10n = ref.read(appLocalizationsProvider);
+    _showFolderDialog(context, ref, l10n);
   }
 
   void _showRenameFolderDialog(
     BuildContext context,
     WidgetRef ref,
     Folder folder,
+    AppLocalizations l10n,
   ) {
-    _showFolderDialog(context, ref, existingFolder: folder);
+    _showFolderDialog(context, ref, l10n, existingFolder: folder);
   }
 
   void _showFolderDialog(
     BuildContext context,
-    WidgetRef ref, {
+    WidgetRef ref,
+    AppLocalizations l10n, {
     Folder? existingFolder,
   }) {
     final controller = TextEditingController(text: existingFolder?.name ?? '');
@@ -414,18 +427,20 @@ class FoldersListView extends ConsumerWidget {
       context: context,
       builder: (context) => AlertDialog(
         title: Text(
-          existingFolder == null ? 'Nouveau dossier' : 'Renommer le dossier',
+          existingFolder == null
+              ? l10n.translate('new_folder')
+              : l10n.translate('rename'),
         ),
         content: TextField(
           controller: controller,
           autofocus: true,
-          decoration: const InputDecoration(hintText: 'Nom du dossier'),
+          decoration: InputDecoration(hintText: l10n.translate('new_folder')),
           textCapitalization: TextCapitalization.sentences,
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Annuler'),
+            child: Text(l10n.translate('cancel')),
           ),
           ElevatedButton(
             onPressed: () async {
@@ -447,7 +462,11 @@ class FoldersListView extends ConsumerWidget {
                 }
               }
             },
-            child: Text(existingFolder == null ? 'Créer' : 'Enregistrer'),
+            child: Text(
+              existingFolder == null
+                  ? l10n.translate('create')
+                  : l10n.translate('save'),
+            ),
           ),
         ],
       ),
@@ -458,18 +477,17 @@ class FoldersListView extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
     Folder folder,
+    AppLocalizations l10n,
   ) {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Supprimer le dossier ?'),
-        content: Text(
-          'Voulez-vous vraiment supprimer "${folder.name}" ? Les documents qu\'il contient seront déplacés vers la racine.',
-        ),
+        title: Text(l10n.translate('delete')),
+        content: Text('${l10n.translate('delete')} "${folder.name}" ?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Annuler'),
+            child: Text(l10n.translate('cancel')),
           ),
           TextButton(
             onPressed: () async {
@@ -492,7 +510,10 @@ class FoldersListView extends ConsumerWidget {
               // Delete folder
               await ref.read(folderRepositoryProvider).deleteFolder(folder.id);
             },
-            child: const Text('Supprimer', style: TextStyle(color: Colors.red)),
+            child: Text(
+              l10n.translate('delete'),
+              style: const TextStyle(color: Colors.red),
+            ),
           ),
         ],
       ),
@@ -507,6 +528,7 @@ class RecentDocumentsView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final docs = ref.watch(recentDocumentsProvider);
     final searchQuery = ref.watch(searchQueryProvider);
+    final l10n = ref.watch(appLocalizationsProvider);
 
     if (docs.isEmpty) {
       return Center(
@@ -521,8 +543,8 @@ class RecentDocumentsView extends ConsumerWidget {
             const SizedBox(height: 16),
             Text(
               searchQuery.isEmpty
-                  ? 'Aucun document récent'
-                  : 'Aucun document correspondant',
+                  ? l10n.translate('no_recent_docs')
+                  : l10n.translate('no_results'),
               style: const TextStyle(fontSize: 18, color: Colors.grey),
             ),
           ],
@@ -540,7 +562,7 @@ class RecentDocumentsView extends ConsumerWidget {
             leading: const Icon(Icons.picture_as_pdf, color: Colors.red),
             title: Text(doc.name),
             subtitle: Text(
-              'Le ${doc.createdAt.day}/${doc.createdAt.month} à ${doc.createdAt.hour}:${doc.createdAt.minute}',
+              '${doc.createdAt.day}/${doc.createdAt.month} ${l10n.translate('at_time')} ${doc.createdAt.hour}:${doc.createdAt.minute.toString().padLeft(2, '0')}',
             ),
             trailing: FavoriteButton(document: doc),
             onTap: () {
@@ -571,21 +593,22 @@ class FavoritesView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final docsAsync = ref.watch(documentsStreamProvider);
+    final l10n = ref.watch(appLocalizationsProvider);
 
     return docsAsync.when(
       data: (docs) {
         final favorites = docs.where((doc) => doc.isFavorite).toList();
 
         if (favorites.isEmpty) {
-          return const Center(
+          return Center(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.favorite_border, size: 80, color: Colors.grey),
-                SizedBox(height: 16),
+                const Icon(Icons.favorite_border, size: 80, color: Colors.grey),
+                const SizedBox(height: 16),
                 Text(
-                  'Aucun favori pour le moment',
-                  style: TextStyle(fontSize: 18, color: Colors.grey),
+                  l10n.translate('no_favorites'),
+                  style: const TextStyle(fontSize: 18, color: Colors.grey),
                 ),
               ],
             ),
@@ -602,7 +625,7 @@ class FavoritesView extends ConsumerWidget {
                 leading: const Icon(Icons.picture_as_pdf, color: Colors.red),
                 title: Text(doc.name),
                 subtitle: Text(
-                  'Le ${doc.createdAt.day}/${doc.createdAt.month} à ${doc.createdAt.hour}:${doc.createdAt.minute}',
+                  '${doc.createdAt.day}/${doc.createdAt.month} ${l10n.translate('at_time')} ${doc.createdAt.hour}:${doc.createdAt.minute.toString().padLeft(2, '0')}',
                 ),
                 trailing: FavoriteButton(document: doc),
                 onTap: () {
@@ -626,7 +649,8 @@ class FavoritesView extends ConsumerWidget {
         );
       },
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, s) => Center(child: Text('Erreur: $e')),
+      error: (e, s) =>
+          Center(child: Text('${l10n.translate('error_docs')}: $e')),
     );
   }
 }
@@ -638,6 +662,7 @@ class SearchResultsView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final docs = ref.watch(filteredDocumentsProvider);
     final searchQuery = ref.watch(searchQueryProvider);
+    final l10n = ref.watch(appLocalizationsProvider);
 
     if (docs.isEmpty) {
       return Center(
@@ -647,7 +672,7 @@ class SearchResultsView extends ConsumerWidget {
             const Icon(Icons.search_off, size: 80, color: Colors.grey),
             const SizedBox(height: 16),
             Text(
-              'Aucun document correspondant à "$searchQuery"',
+              '${l10n.translate('no_results')} "$searchQuery"',
               style: const TextStyle(fontSize: 18, color: Colors.grey),
               textAlign: TextAlign.center,
             ),
@@ -670,7 +695,7 @@ class SearchResultsView extends ConsumerWidget {
             leading: const Icon(Icons.picture_as_pdf, color: Colors.red),
             title: Text(doc.name),
             subtitle: Text(
-              'Le ${doc.createdAt.day}/${doc.createdAt.month} à ${doc.createdAt.hour}:${doc.createdAt.minute}',
+              '${doc.createdAt.day}/${doc.createdAt.month} ${l10n.translate('at_time')} ${doc.createdAt.hour}:${doc.createdAt.minute.toString().padLeft(2, '0')}',
             ),
             trailing: FavoriteButton(document: doc),
             onTap: () {
@@ -695,31 +720,134 @@ class SearchResultsView extends ConsumerWidget {
   }
 }
 
-class SettingsView extends StatelessWidget {
+class SettingsView extends ConsumerWidget {
   const SettingsView({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final themeMode = ref.watch(themeModeProvider);
+    final language = ref.watch(languageProvider);
+    final l10n = ref.watch(appLocalizationsProvider);
+
     return ListView(
       children: [
         ListTile(
           leading: const Icon(Icons.palette),
-          title: const Text('Theme'),
-          subtitle: const Text('Light / Dark'),
-          onTap: () {},
+          title: Text(l10n.translate('theme')),
+          subtitle: Text(_getThemeName(themeMode, l10n)),
+          onTap: () => _showThemeDialog(context, ref, themeMode, l10n),
         ),
         ListTile(
           leading: const Icon(Icons.language),
-          title: const Text('Language'),
-          subtitle: const Text('English'),
-          onTap: () {},
+          title: Text(l10n.translate('language')),
+          subtitle: Text(language == 'fr' ? 'Français' : 'English'),
+          onTap: () => _showLanguageDialog(context, ref, language, l10n),
         ),
+        const Divider(),
         ListTile(
           leading: const Icon(Icons.info),
-          title: const Text('About'),
-          onTap: () {},
+          title: Text(l10n.translate('about')),
+          subtitle: const Text('Mada Scanner v1.0.0'),
+          onTap: () {
+            showAboutDialog(
+              context: context,
+              applicationName: l10n.translate('app_title'),
+              applicationVersion: '1.0.0',
+              applicationIcon: const Icon(Icons.document_scanner, size: 48),
+              children: [
+                Text(l10n.translate('about_desc')),
+                const SizedBox(height: 12),
+                Text(
+                  l10n.translate('developed_by'),
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+              ],
+            );
+          },
         ),
       ],
+    );
+  }
+
+  String _getThemeName(ThemeMode mode, AppLocalizations l10n) {
+    switch (mode) {
+      case ThemeMode.system:
+        return l10n.translate('theme_system');
+      case ThemeMode.light:
+        return l10n.translate('theme_light');
+      case ThemeMode.dark:
+        return l10n.translate('theme_dark');
+    }
+  }
+
+  void _showThemeDialog(
+    BuildContext context,
+    WidgetRef ref,
+    ThemeMode current,
+    AppLocalizations l10n,
+  ) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l10n.translate('choose_theme')),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: ThemeMode.values.map((mode) {
+            return RadioListTile<ThemeMode>(
+              title: Text(_getThemeName(mode, l10n)),
+              value: mode,
+              groupValue: current,
+              onChanged: (value) {
+                if (value != null) {
+                  ref.read(themeModeProvider.notifier).setThemeMode(value);
+                  Navigator.pop(context);
+                }
+              },
+            );
+          }).toList(),
+        ),
+      ),
+    );
+  }
+
+  void _showLanguageDialog(
+    BuildContext context,
+    WidgetRef ref,
+    String current,
+    AppLocalizations l10n,
+  ) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l10n.translate('choose_language')),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            RadioListTile<String>(
+              title: const Text('Français'),
+              value: 'fr',
+              groupValue: current,
+              onChanged: (value) {
+                if (value != null) {
+                  ref.read(languageProvider.notifier).setLanguage(value);
+                  Navigator.pop(context);
+                }
+              },
+            ),
+            RadioListTile<String>(
+              title: const Text('English'),
+              value: 'en',
+              groupValue: current,
+              onChanged: (value) {
+                if (value != null) {
+                  ref.read(languageProvider.notifier).setLanguage(value);
+                  Navigator.pop(context);
+                }
+              },
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

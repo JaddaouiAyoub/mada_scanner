@@ -7,6 +7,7 @@ import 'features/folders/presentation/screens/home_screen.dart';
 import 'features/documents/data/models/document_model.dart';
 import 'features/documents/data/models/document_page_model.dart';
 import 'features/folders/data/models/folder_model.dart';
+import 'core/providers/settings_providers.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -22,6 +23,7 @@ void main() async {
   // Open boxes
   await Hive.openBox<DocumentModel>('documents');
   await Hive.openBox<FolderModel>('folders');
+  await Hive.openBox('settings');
 
   // Set preferred orientations
   await SystemChrome.setPreferredOrientations([
@@ -44,12 +46,14 @@ class DocScannerApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final themeMode = ref.watch(themeModeProvider);
+
     return MaterialApp(
       title: 'Mada Scanner',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
-      themeMode: ThemeMode.system,
+      themeMode: themeMode,
       home: const HomeScreen(),
     );
   }
