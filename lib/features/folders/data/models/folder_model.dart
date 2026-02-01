@@ -50,11 +50,12 @@ class FolderModel extends Folder {
   Color get color => Color(colorValue);
 
   @override
-  IconData get icon => IconData(
-    iconCodePoint,
-    fontFamily: iconFontFamily,
-    fontPackage: iconFontPackage,
-  );
+  IconData get icon {
+    return IconData(
+      iconCodePoint,
+      fontFamily: iconFontFamily ?? 'MaterialIcons',
+    );
+  }
 
   factory FolderModel.fromEntity(Folder folder) {
     return FolderModel(
