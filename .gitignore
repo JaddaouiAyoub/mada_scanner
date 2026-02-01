@@ -49,4 +49,4 @@ app.*.map.json
 
 # Coverage
 coverage/
-/*.txt
+*.txt

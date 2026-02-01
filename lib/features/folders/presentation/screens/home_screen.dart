@@ -41,35 +41,75 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     return Scaffold(
       appBar: AppBar(
         title: _isSearching
-            ? TextField(
-                controller: _searchController,
-                autofocus: true,
-                style: const TextStyle(color: Colors.white),
-                decoration: InputDecoration(
-                  hintText: l10n.translate('search_hint'),
-                  hintStyle: const TextStyle(color: Colors.white70),
-                  border: InputBorder.none,
+            ? Container(
+                height: 40,
+                decoration: BoxDecoration(
+                  color: Theme.of(context).brightness == Brightness.dark
+                      ? Colors.grey[800]
+                      : Colors.white,
+                  borderRadius: BorderRadius.circular(20),
                 ),
-                onChanged: (value) {
-                  ref.read(searchQueryProvider.notifier).state = value;
-                },
+                child: TextField(
+                  controller: _searchController,
+                  autofocus: true,
+                  style: Theme.of(context).textTheme.bodyLarge,
+                  decoration: InputDecoration(
+                    hintText: l10n.translate('search_hint'),
+                    hintStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: Theme.of(context).hintColor,
+                    ),
+                    border: InputBorder.none,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
+                    prefixIcon: Icon(
+                      Icons.search,
+                      color: Theme.of(
+                        context,
+                      ).iconTheme.color?.withOpacity(0.7),
+                      size: 20,
+                    ),
+                    suffixIcon: IconButton(
+                      icon: const Icon(Icons.close, size: 20),
+                      onPressed: () {
+                        _searchController.clear();
+                        ref.read(searchQueryProvider.notifier).state = '';
+                      },
+                    ),
+                  ),
+                  onChanged: (value) {
+                    ref.read(searchQueryProvider.notifier).state = value;
+                  },
+                ),
               )
             : Text(l10n.translate('app_title')),
         actions: [
-          IconButton(
-            icon: Icon(_isSearching ? Icons.close : Icons.search),
-            onPressed: () {
-              setState(() {
-                if (_isSearching) {
+          if (!_isSearching)
+            IconButton(
+              icon: const Icon(Icons.search),
+              onPressed: () {
+                setState(() {
+                  _isSearching = true;
+                });
+              },
+            ),
+          if (_isSearching)
+            TextButton(
+              onPressed: () {
+                setState(() {
                   _isSearching = false;
                   _searchController.clear();
                   ref.read(searchQueryProvider.notifier).state = '';
-                } else {
-                  _isSearching = true;
-                }
-              });
-            },
-          ),
+                });
+              },
+              child: Text(
+                l10n.translate(
+                  'cancel',
+                ), // Ensure 'cancel' key exists, or use generic 'Annuler'/'Cancel'
+                style: const TextStyle(color: Colors.white),
+              ),
+            ),
         ],
       ),
       body: _isSearching ? const SearchResultsView() : _screens[_selectedIndex],
