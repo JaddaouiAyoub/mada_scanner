@@ -1,14 +1,20 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
 import '../../../../core/providers/repository_providers.dart';
 import '../../domain/entities/document.dart';
 import '../../domain/entities/document_page.dart';
-import '../../../../features/folders/domain/entities/folder.dart';
+import '../../../../features/folders/presentation/screens/home_screen.dart'
+    show showFolderEditor;
+import '../../../../core/themes/app_theme.dart';
+import '../../../../core/utils/localization.dart';
 import '../../../../core/utils/path_utils.dart';
+import '../../../../core/utils/ui_helpers.dart';
+import '../../../../core/widgets/app_widgets.dart';
 
 class SaveDocumentScreen extends ConsumerStatefulWidget {
   final List<String> imagePaths;
@@ -45,66 +51,22 @@ class _SaveDocumentScreenState extends ConsumerState<SaveDocumentScreen> {
   void initState() {
     super.initState();
     _nameController.text =
-        widget.initialName ?? 'Doc_${DateTime.now().millisecondsSinceEpoch}';
+        widget.initialName ??
+        'Scan ${DateFormat('dd-MM-yyyy HH.mm').format(DateTime.now())}';
     _selectedFolderId = widget.initialFolderId ?? 'root';
     _isFavorite = widget.initialIsFavorite;
   }
 
   Future<void> _createNewFolder() async {
-    final TextEditingController folderNameController = TextEditingController();
-
-    await showDialog(
-      context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: const Text('Nouveau Dossier'),
-          content: TextField(
-            controller: folderNameController,
-            decoration: const InputDecoration(hintText: "Nom du dossier"),
-            autofocus: true,
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Annuler'),
-            ),
-            TextButton(
-              onPressed: () async {
-                if (folderNameController.text.isNotEmpty) {
-                  final folderRepo = ref.read(folderRepositoryProvider);
-                  final newFolder = Folder(
-                    id: const Uuid().v4(),
-                    name: folderNameController.text,
-                    createdAt: DateTime.now(),
-                  );
-
-                  final result = await folderRepo.saveFolder(newFolder);
-                  result.fold(
-                    (l) => ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Erreur: ${l.message}')),
-                    ),
-                    (r) {
-                      setState(() {
-                        _selectedFolderId = newFolder.id;
-                      });
-                      Navigator.pop(context);
-                    },
-                  );
-                }
-              },
-              child: const Text('Créer'),
-            ),
-          ],
-        );
-      },
-    );
+    final id = await showFolderEditor(context, ref);
+    if (id != null && mounted) setState(() => _selectedFolderId = id);
   }
 
   Future<void> _save() async {
     debugPrint(
       "DEBUG: [SaveDocumentScreen] _save button pressed. Name: ${_nameController.text}",
     );
-    if (_nameController.text.isEmpty) {
+    if (_nameController.text.trim().isEmpty) {
       debugPrint("DEBUG: [SaveDocumentScreen] Name is empty. Aborting.");
       return;
     }
@@ -117,7 +79,10 @@ class _SaveDocumentScreenState extends ConsumerState<SaveDocumentScreen> {
       final pdfRepo = ref.read(pdfRepositoryProvider);
 
       final appDir = await getApplicationDocumentsDirectory();
-      final pdfPath = p.join(appDir.path, '${_nameController.text}.pdf');
+      final pdfPath = p.join(
+        appDir.path,
+        '${_nameController.text.trim().replaceAll(RegExp(r'[^\w\-]+'), '_')}.pdf',
+      );
       debugPrint("DEBUG: [SaveDocumentScreen] Target PDF path: $pdfPath");
 
       // 1. Generate PDF
@@ -157,7 +122,7 @@ class _SaveDocumentScreenState extends ConsumerState<SaveDocumentScreen> {
 
           final document = Document(
             id: docId,
-            name: _nameController.text,
+            name: _nameController.text.trim(),
             pages: pages,
             folderId: _selectedFolderId ?? 'root',
             isFavorite: _isFavorite,
@@ -189,8 +154,9 @@ class _SaveDocumentScreenState extends ConsumerState<SaveDocumentScreen> {
             (_) {
               debugPrint("DEBUG: [SaveDocumentScreen] Hive save success!");
               if (mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Document enregistré !')),
+                UIHelpers.showSnackBar(
+                  context,
+                  ref.read(appLocalizationsProvider).translate('saved'),
                 );
                 // Go back to home
                 debugPrint("DEBUG: [SaveDocumentScreen] Popping back to home.");
@@ -223,7 +189,7 @@ class _SaveDocumentScreenState extends ConsumerState<SaveDocumentScreen> {
       final cacheDir = await getTemporaryDirectory();
       final tempPdfPath = p.join(
         cacheDir.path,
-        '${_nameController.text}_share.pdf',
+        '${_nameController.text.trim().replaceAll(RegExp(r'[^\w\-]+'), '_')}_share.pdf',
       );
 
       final pdfResult = await pdfRepo.generatePdf(
@@ -256,127 +222,240 @@ class _SaveDocumentScreenState extends ConsumerState<SaveDocumentScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Enregistrer le document'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.share),
-            onPressed: _isSaving ? null : _shareDocument,
-            tooltip: 'Partager le PDF',
-          ),
-        ],
-      ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16.0),
-          child: Column(
-            children: [
-              GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
-                  crossAxisSpacing: 10,
-                  mainAxisSpacing: 10,
-                ),
-                itemCount: widget.imagePaths.length,
-                itemBuilder: (context, index) {
-                  return Image.file(
-                    File(PathUtils.normalizePath(widget.imagePaths[index])),
-                    fit: BoxFit.cover,
-                  );
-                },
-              ),
-              const SizedBox(height: 20),
-              TextField(
-                controller: _nameController,
-                decoration: const InputDecoration(
-                  labelText: 'Nom du document',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 16),
+    final l10n = ref.watch(appLocalizationsProvider);
+    final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+    final paths = widget.imagePaths;
 
-              // Folder Selection
-              Consumer(
-                builder: (context, ref, child) {
-                  final foldersAsync = ref.watch(foldersStreamProvider);
-                  return Row(
-                    children: [
-                      Expanded(
-                        child: foldersAsync.when(
-                          data: (folders) {
-                            return DropdownButtonFormField<String>(
-                              value: _selectedFolderId,
+    return Scaffold(
+      appBar: AppBar(title: Text(l10n.translate('save_document'))),
+      body: SafeArea(
+        child: Column(
+          children: [
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                children: [
+                  // Pages preview
+                  SizedBox(
+                    height: 170,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: paths.length,
+                      separatorBuilder: (_, _) => const SizedBox(width: 10),
+                      itemBuilder: (context, i) => Stack(
+                        children: [
+                          Container(
+                            width: 124,
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(
+                                AppTheme.radiusMd,
+                              ),
+                              border: Border.all(color: scheme.outlineVariant),
+                            ),
+                            clipBehavior: Clip.antiAlias,
+                            child: Image.file(
+                              File(PathUtils.normalizePath(paths[i])),
+                              fit: BoxFit.cover,
+                              height: double.infinity,
+                              cacheWidth: 372,
+                            ),
+                          ),
+                          Positioned(
+                            left: 8,
+                            bottom: 8,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.6),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                '${i + 1}',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    l10n.pageCount(paths.length),
+                    style: text.bodySmall,
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 20),
+
+                  _Label(l10n.translate('document_name')),
+                  TextField(
+                    controller: _nameController,
+                    textCapitalization: TextCapitalization.sentences,
+                    decoration: InputDecoration(
+                      prefixIcon: const Icon(Icons.description_outlined),
+                      suffixIcon: IconButton(
+                        icon: const Icon(Icons.close_rounded),
+                        onPressed: _nameController.clear,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+
+                  _Label(l10n.translate('folder')),
+                  Consumer(
+                    builder: (context, ref, _) {
+                      final folders =
+                          ref.watch(foldersStreamProvider).value ?? const [];
+                      final exists =
+                          _selectedFolderId == 'root' ||
+                          folders.any((f) => f.id == _selectedFolderId);
+                      return Row(
+                        children: [
+                          Expanded(
+                            child: DropdownButtonFormField<String>(
+                              initialValue: exists ? _selectedFolderId : 'root',
+                              key: ValueKey(
+                                '${folders.length}-$_selectedFolderId',
+                              ),
+                              borderRadius: BorderRadius.circular(
+                                AppTheme.radiusMd,
+                              ),
                               decoration: const InputDecoration(
-                                labelText: 'Dossier',
-                                border: OutlineInputBorder(),
+                                prefixIcon: Icon(Icons.folder_outlined),
                               ),
                               items: [
-                                const DropdownMenuItem(
+                                DropdownMenuItem(
                                   value: 'root',
-                                  child: Text("Aucun (Racine)"),
+                                  child: Text(l10n.translate('all_scans')),
                                 ),
                                 ...folders.map(
                                   (f) => DropdownMenuItem(
                                     value: f.id,
-                                    child: Text(f.name),
+                                    child: Row(
+                                      children: [
+                                        Icon(
+                                          Icons.circle,
+                                          size: 10,
+                                          color: f.color,
+                                        ),
+                                        const SizedBox(width: 10),
+                                        Flexible(
+                                          child: Text(
+                                            f.name,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ],
-                              onChanged: (value) =>
-                                  setState(() => _selectedFolderId = value),
-                            );
-                          },
-                          loading: () => const LinearProgressIndicator(),
-                          error: (e, s) => Text("Erreur dossiers: $e"),
-                        ),
+                              onChanged: (v) =>
+                                  setState(() => _selectedFolderId = v),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          SizedBox(
+                            height: 56,
+                            width: 56,
+                            child: IconButton.filledTonal(
+                              onPressed: _createNewFolder,
+                              tooltip: l10n.translate('new_folder'),
+                              icon: const Icon(Icons.create_new_folder_outlined),
+                              style: IconButton.styleFrom(
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(
+                                    AppTheme.radiusMd,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 20),
+
+                  Card(
+                    child: SwitchListTile(
+                      value: _isFavorite,
+                      onChanged: (v) => setState(() => _isFavorite = v),
+                      secondary: const IconBadge(
+                        icon: Icons.favorite_rounded,
+                        color: AppColors.favorite,
+                        size: 40,
                       ),
-                      IconButton(
-                        icon: const Icon(Icons.create_new_folder),
-                        onPressed: _createNewFolder,
-                        tooltip: "Nouveau dossier",
+                      title: Text(
+                        l10n.translate('add_to_favorites'),
+                        style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
-                    ],
-                  );
-                },
+                    ),
+                  ),
+                ],
               ),
-
-              const SizedBox(height: 16),
-
-              // Favorite Switch
-              SwitchListTile(
-                title: const Text("Ajouter aux favoris"),
-                value: _isFavorite,
-                onChanged: (val) => setState(() => _isFavorite = val),
+            ),
+            Container(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              decoration: BoxDecoration(
+                color: scheme.surface,
+                border: Border(top: BorderSide(color: scheme.outlineVariant)),
               ),
-
-              const SizedBox(height: 20),
-              SizedBox(
-                width: double.infinity,
-                height: 50,
-                child: ElevatedButton(
-                  onPressed: _isSaving ? null : _save,
-                  child: _isSaving
-                      ? const CircularProgressIndicator()
-                      : const Text('ENREGISTRER PDF'),
-                ),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 56,
+                    child: OutlinedButton(
+                      onPressed: _isSaving ? null : _shareDocument,
+                      style: OutlinedButton.styleFrom(
+                        padding: EdgeInsets.zero,
+                      ),
+                      child: const Icon(Icons.ios_share_rounded),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: FilledButton.icon(
+                      onPressed: _isSaving ? null : _save,
+                      icon: _isSaving
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.4,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Icon(Icons.picture_as_pdf_rounded),
+                      label: Text(l10n.translate('save_pdf')),
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 10),
-              SizedBox(
-                width: double.infinity,
-                height: 50,
-                child: OutlinedButton.icon(
-                  onPressed: _isSaving ? null : _shareDocument,
-                  icon: const Icon(Icons.share),
-                  label: const Text('PARTAGER PDF'),
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
   }
+}
+
+class _Label extends StatelessWidget {
+  final String text;
+  const _Label(this.text);
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(left: 4, bottom: 8),
+    child: Text(text, style: Theme.of(context).textTheme.labelLarge),
+  );
 }

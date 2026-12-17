@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../features/documents/domain/entities/document.dart';
 import '../providers/repository_providers.dart';
+import '../themes/app_theme.dart';
 
 class FavoriteButton extends ConsumerStatefulWidget {
   final Document document;
@@ -54,8 +55,12 @@ class _FavoriteButtonState extends ConsumerState<FavoriteButton>
       child: IconButton(
         iconSize: widget.size,
         icon: Icon(
-          widget.document.isFavorite ? Icons.favorite : Icons.favorite_border,
-          color: widget.document.isFavorite ? Colors.red : Colors.grey,
+          widget.document.isFavorite
+              ? Icons.favorite_rounded
+              : Icons.favorite_border_rounded,
+          color: widget.document.isFavorite
+              ? AppColors.favorite
+              : Theme.of(context).colorScheme.onSurfaceVariant,
         ),
         onPressed: _toggleFavorite,
       ),

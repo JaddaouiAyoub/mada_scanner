@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:hive/hive.dart';
 import '../../domain/entities/folder.dart';
+import '../../../../core/constants/app_constants.dart';
 
 part 'folder_model.g.dart';
 
@@ -51,17 +52,18 @@ class FolderModel extends Folder {
 
   @override
   IconData get icon {
-    return IconData(
-      iconCodePoint,
-      fontFamily: iconFontFamily ?? 'MaterialIcons',
-    );
+    // Resolve against constant icons so release builds can tree-shake fonts.
+    for (final candidate in AppConstants.folderIcons) {
+      if (candidate.codePoint == iconCodePoint) return candidate;
+    }
+    return Icons.folder;
   }
 
   factory FolderModel.fromEntity(Folder folder) {
     return FolderModel(
       id: folder.id,
       name: folder.name,
-      colorValue: folder.color.value,
+      colorValue: folder.color.toARGB32(),
       iconCodePoint: folder.icon.codePoint,
       iconFontFamily: folder.icon.fontFamily,
       iconFontPackage: folder.icon.fontPackage,

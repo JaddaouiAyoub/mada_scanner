@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
-import '../../../../core/providers/repository_providers.dart';
-import '../../../../core/utils/ui_helpers.dart';
-import '../../../../core/widgets/favorite_button.dart';
 
-import 'document_detail_screen.dart';
+import '../../../../core/providers/repository_providers.dart';
+import '../../../../core/utils/localization.dart';
+import '../../../../core/utils/scan_flow.dart';
+import '../../../../core/widgets/app_widgets.dart';
+import '../../../../core/widgets/document_tile.dart';
 
 class DocumentsListScreen extends ConsumerWidget {
   final String? folderId;
@@ -19,94 +19,49 @@ class DocumentsListScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = ref.watch(appLocalizationsProvider);
     final docsAsync = ref.watch(documentsStreamProvider);
+    final docs =
+        (docsAsync.value ?? const [])
+            .where((d) => folderId == null || d.folderId == folderId)
+            .toList()
+          ..sort((a, b) => b.modifiedAt.compareTo(a.modifiedAt));
+
     return Scaffold(
-      appBar: AppBar(title: Text(title)),
+      appBar: AppBar(
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title),
+            Text(
+              l10n.docCount(docs.length),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
+        ),
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => ScanFlow.start(context),
+        icon: const Icon(Icons.document_scanner_rounded),
+        label: Text(
+          l10n.translate('scan'),
+          style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+      ),
       body: docsAsync.when(
-        data: (documents) {
-          // Filter by folder if folderId is provided, otherwise show all
-          final filteredDocs = folderId != null
-              ? documents.where((doc) => doc.folderId == folderId).toList()
-              : documents;
-
-          if (filteredDocs.isEmpty) {
-            return const Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.description_outlined,
-                    size: 64,
-                    color: Colors.grey,
-                  ),
-                  SizedBox(height: 16),
-                  Text("Aucun document", style: TextStyle(color: Colors.grey)),
-                ],
-              ),
-            );
-          }
-
-          return ListView.builder(
-            itemCount: filteredDocs.length,
-            itemBuilder: (context, index) {
-              final doc = filteredDocs[index];
-              return Card(
-                margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: ListTile(
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 8,
-                  ),
-                  leading: Container(
-                    width: 50,
-                    height: 50,
-                    decoration: BoxDecoration(
-                      color: Colors.red.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const Icon(Icons.picture_as_pdf, color: Colors.red),
-                  ),
-                  title: Text(
-                    doc.name,
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                  subtitle: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const SizedBox(height: 4),
-                      Text(
-                        "${doc.pageCount} pages • ${DateFormat('dd/MM/yyyy HH:mm').format(doc.createdAt)}",
-                        style: TextStyle(color: Colors.grey[600], fontSize: 12),
-                      ),
-                    ],
-                  ),
-                  trailing: FavoriteButton(document: doc),
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) =>
-                            DocumentDetailScreen(document: doc),
-                      ),
-                    );
-                  },
-                  onLongPress: () {
-                    UIHelpers.showDocumentActions(
-                      context: context,
-                      ref: ref,
-                      document: doc,
-                    );
-                  },
-                ),
-              );
-            },
-          );
-        },
+        data: (_) => docs.isEmpty
+            ? EmptyState(
+                icon: Icons.folder_open_rounded,
+                title: l10n.translate('no_documents'),
+                subtitle: l10n.translate('no_documents_sub'),
+              )
+            : DocumentListView(documents: docs),
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, s) => Center(child: Text("Erreur: $e")),
+        error: (e, s) => EmptyState(
+          icon: Icons.error_outline_rounded,
+          title: l10n.translate('error_docs'),
+          subtitle: '$e',
+        ),
       ),
     );
   }

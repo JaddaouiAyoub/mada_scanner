@@ -1,19 +1,16 @@
-import 'package:doc_scanner/features/documents/domain/entities/document.dart';
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
-import 'package:uuid/uuid.dart';
-import '../../../../features/camera/presentation/screens/camera_screen.dart';
-import '../../../../features/documents/presentation/screens/review_document_screen.dart';
-import '../../../../core/utils/path_utils.dart';
-import '../../../../core/utils/ui_helpers.dart';
-import '../../../../core/widgets/favorite_button.dart';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../../core/providers/repository_providers.dart';
-import '../../../../features/documents/presentation/screens/documents_list_screen.dart';
-import '../../../../features/documents/presentation/screens/document_detail_screen.dart';
+import 'package:uuid/uuid.dart';
+
+import 'package:doc_scanner/core/providers/repository_providers.dart';
 import 'package:doc_scanner/core/providers/settings_providers.dart';
+import 'package:doc_scanner/core/themes/app_theme.dart';
 import 'package:doc_scanner/core/utils/localization.dart';
+import 'package:doc_scanner/core/utils/scan_flow.dart';
+import 'package:doc_scanner/core/widgets/app_widgets.dart';
+import 'package:doc_scanner/core/widgets/document_tile.dart';
+import 'package:doc_scanner/features/documents/domain/entities/document.dart';
+import 'package:doc_scanner/features/documents/presentation/screens/documents_list_screen.dart';
 import '../../domain/entities/folder.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
@@ -25,228 +22,75 @@ class HomeScreen extends ConsumerStatefulWidget {
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   int _selectedIndex = 0;
-  bool _isSearching = false;
-  final TextEditingController _searchController = TextEditingController();
 
-  final List<Widget> _screens = [
-    const FoldersListView(),
-    const RecentDocumentsView(),
-    const FavoritesView(),
-    const SettingsView(),
-  ];
+  void _goTo(int index) {
+    ref.read(searchQueryProvider.notifier).state = '';
+    setState(() => _selectedIndex = index);
+  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = ref.watch(appLocalizationsProvider);
+
+    final screens = [
+      DashboardView(onSeeAllRecent: () => _goTo(1)),
+      const RecentDocumentsView(),
+      const FavoritesView(),
+      const SettingsView(),
+    ];
+
     return Scaffold(
-      appBar: AppBar(
-        title: _isSearching
-            ? Container(
-                height: 40,
-                decoration: BoxDecoration(
-                  color: Theme.of(context).brightness == Brightness.dark
-                      ? Colors.grey[800]
-                      : Colors.white,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: TextField(
-                  controller: _searchController,
-                  autofocus: true,
-                  style: Theme.of(context).textTheme.bodyLarge,
-                  decoration: InputDecoration(
-                    hintText: l10n.translate('search_hint'),
-                    hintStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: Theme.of(context).hintColor,
-                    ),
-                    border: InputBorder.none,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 8,
-                    ),
-                    prefixIcon: Icon(
-                      Icons.search,
-                      color: Theme.of(
-                        context,
-                      ).iconTheme.color?.withOpacity(0.7),
-                      size: 20,
-                    ),
-                    suffixIcon: IconButton(
-                      icon: const Icon(Icons.close, size: 20),
-                      onPressed: () {
-                        _searchController.clear();
-                        ref.read(searchQueryProvider.notifier).state = '';
-                      },
-                    ),
-                  ),
-                  onChanged: (value) {
-                    ref.read(searchQueryProvider.notifier).state = value;
-                  },
-                ),
-              )
-            : Text(l10n.translate('app_title')),
-        actions: [
-          if (!_isSearching)
-            IconButton(
-              icon: const Icon(Icons.search),
-              onPressed: () {
-                setState(() {
-                  _isSearching = true;
-                });
-              },
-            ),
-          if (_isSearching)
-            TextButton(
-              onPressed: () {
-                setState(() {
-                  _isSearching = false;
-                  _searchController.clear();
-                  ref.read(searchQueryProvider.notifier).state = '';
-                });
-              },
-              child: Text(
-                l10n.translate(
-                  'cancel',
-                ), // Ensure 'cancel' key exists, or use generic 'Annuler'/'Cancel'
-                style: const TextStyle(color: Colors.white),
+      body: SafeArea(
+        bottom: false,
+        child: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 220),
+          child: KeyedSubtree(
+            key: ValueKey(_selectedIndex),
+            child: screens[_selectedIndex],
+          ),
+        ),
+      ),
+      floatingActionButton: _selectedIndex == 3
+          ? null
+          : FloatingActionButton.extended(
+              onPressed: () => ScanFlow.start(context),
+              icon: const Icon(Icons.document_scanner_rounded),
+              label: Text(
+                l10n.translate('scan'),
+                style: const TextStyle(fontWeight: FontWeight.w700),
               ),
             ),
-        ],
-      ),
-      body: _isSearching ? const SearchResultsView() : _screens[_selectedIndex],
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () {
-          _showScanOptions(context, ref);
-        },
-        label: const Icon(Icons.add),
-      ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _selectedIndex,
-        type: BottomNavigationBarType.fixed,
-        onTap: (index) {
-          setState(() {
-            _selectedIndex = index;
-          });
-        },
-        items: [
-          BottomNavigationBarItem(
-            icon: const Icon(Icons.folder),
-            label: l10n.translate('folders'),
-          ),
-          BottomNavigationBarItem(
-            icon: const Icon(Icons.history),
-            label: l10n.translate('recent'),
-          ),
-          BottomNavigationBarItem(
-            icon: const Icon(Icons.favorite),
-            label: l10n.translate('favorites'),
-          ),
-          BottomNavigationBarItem(
-            icon: const Icon(Icons.settings),
-            label: l10n.translate('settings'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showScanOptions(BuildContext context, WidgetRef ref) {
-    final l10n = ref.read(appLocalizationsProvider);
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (context) => Container(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.camera_alt),
-              title: Text(l10n.translate('scan_with_camera')),
-              onTap: () async {
-                final navigator = Navigator.of(context);
-                navigator.pop(); // Close modal
-
-                debugPrint("DEBUG: [HomeScreen] Navigating to CameraScreen...");
-                Object? result;
-                try {
-                  result = await navigator.push(
-                    MaterialPageRoute(
-                      builder: (context) => const CameraScreen(),
-                    ),
-                  );
-                } catch (e) {
-                  debugPrint(
-                    "DEBUG: [HomeScreen] Exception during Navigator.push(CameraScreen): $e",
-                  );
-                }
-
-                debugPrint("DEBUG: [HomeScreen] Scanner returned: $result");
-                if (result != null) {
-                  List<String> imagePaths = [];
-                  if (result is List) {
-                    imagePaths = result.map((e) => e.toString()).toList();
-                  } else if (result is String) {
-                    imagePaths = [result];
-                  }
-
-                  if (imagePaths.isNotEmpty) {
-                    final normalizedPaths = imagePaths
-                        .map((p) => PathUtils.normalizePath(p))
-                        .toList();
-
-                    debugPrint(
-                      "DEBUG: [HomeScreen] Navigating to ReviewDocumentScreen with ${normalizedPaths.length} images...",
-                    );
-
-                    // Import here to avoid top-level import issues if file not analyzed yet,
-                    // actually better to add import at top, but for replace block efficiency:
-                    // We will rely on the fact that ReviewDocumentScreen needs to be imported.
-                    // Let's assume user will fix import or I'll add it in a separate block if needed.
-                    // ... Wait, I should add the import.
-                    // I will use multi_replace to add import.
-
-                    navigator.push(
-                      MaterialPageRoute(
-                        builder: (context) => ReviewDocumentScreen(
-                          initialImagePaths: normalizedPaths,
-                        ),
-                      ),
-                    );
-                  }
-                } else {
-                  debugPrint(
-                    "DEBUG: [HomeScreen] No result from scanner (User cancelled?).",
-                  );
-                }
-              },
+      bottomNavigationBar: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(
+            top: BorderSide(
+              color: Theme.of(context).colorScheme.outlineVariant,
             ),
-            ListTile(
-              leading: const Icon(Icons.photo_library),
-              title: Text(l10n.translate('import_from_gallery')),
-              onTap: () async {
-                final navigator = Navigator.of(context);
-                navigator.pop(); // Close modal
-
-                final ImagePicker picker = ImagePicker();
-                final List<XFile> images = await picker.pickMultiImage();
-
-                if (images.isNotEmpty) {
-                  final normalizedPaths = images
-                      .map((img) => PathUtils.normalizePath(img.path))
-                      .toList();
-
-                  navigator.push(
-                    MaterialPageRoute(
-                      builder: (context) => ReviewDocumentScreen(
-                        initialImagePaths: normalizedPaths,
-                      ),
-                    ),
-                  );
-                }
-              },
+          ),
+        ),
+        child: NavigationBar(
+          selectedIndex: _selectedIndex,
+          onDestinationSelected: _goTo,
+          destinations: [
+            NavigationDestination(
+              icon: const Icon(Icons.home_outlined),
+              selectedIcon: const Icon(Icons.home_rounded),
+              label: l10n.translate('home'),
+            ),
+            NavigationDestination(
+              icon: const Icon(Icons.description_outlined),
+              selectedIcon: const Icon(Icons.description_rounded),
+              label: l10n.translate('recent'),
+            ),
+            NavigationDestination(
+              icon: const Icon(Icons.favorite_border_rounded),
+              selectedIcon: const Icon(Icons.favorite_rounded),
+              label: l10n.translate('favorites'),
+            ),
+            NavigationDestination(
+              icon: const Icon(Icons.settings_outlined),
+              selectedIcon: const Icon(Icons.settings_rounded),
+              label: l10n.translate('settings'),
             ),
           ],
         ),
@@ -255,374 +99,577 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 }
 
-// Placeholder widgets - to be implemented
-class FoldersListView extends ConsumerWidget {
-  const FoldersListView({super.key});
+// ---------------------------------------------------------------------------
+// Shared page header
+// ---------------------------------------------------------------------------
+
+class _PageHeader extends StatelessWidget {
+  final String title;
+  final String? subtitle;
+  const _PageHeader({required this.title, this.subtitle});
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 16, 16, 12),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: text.headlineSmall),
+            if (subtitle != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text(subtitle!, style: text.bodySmall),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SearchField extends ConsumerStatefulWidget {
+  const _SearchField();
+
+  @override
+  ConsumerState<_SearchField> createState() => _SearchFieldState();
+}
+
+class _SearchFieldState extends ConsumerState<_SearchField> {
+  late final TextEditingController _controller = TextEditingController(
+    text: ref.read(searchQueryProvider),
+  );
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = ref.watch(appLocalizationsProvider);
+    final query = ref.watch(searchQueryProvider);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      child: TextField(
+        controller: _controller,
+        textInputAction: TextInputAction.search,
+        onChanged: (v) => ref.read(searchQueryProvider.notifier).state = v,
+        onTapOutside: (_) => FocusScope.of(context).unfocus(),
+        decoration: InputDecoration(
+          hintText: l10n.translate('search_hint'),
+          prefixIcon: const Icon(Icons.search_rounded),
+          contentPadding: const EdgeInsets.symmetric(vertical: 14),
+          suffixIcon: query.isEmpty
+              ? null
+              : IconButton(
+                  icon: const Icon(Icons.close_rounded),
+                  onPressed: () {
+                    _controller.clear();
+                    ref.read(searchQueryProvider.notifier).state = '';
+                    FocusScope.of(context).unfocus();
+                  },
+                ),
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Dashboard (home tab)
+// ---------------------------------------------------------------------------
+
+class DashboardView extends ConsumerWidget {
+  final VoidCallback onSeeAllRecent;
+  const DashboardView({super.key, required this.onSeeAllRecent});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = ref.watch(appLocalizationsProvider);
+    final query = ref.watch(searchQueryProvider);
     final foldersAsync = ref.watch(foldersStreamProvider);
     final docsAsync = ref.watch(documentsStreamProvider);
-    final l10n = ref.watch(appLocalizationsProvider);
+    final recent = ref.watch(recentDocumentsProvider);
+    final docs = docsAsync.value ?? const <Document>[];
+    final folders = foldersAsync.value ?? const <Folder>[];
 
-    return foldersAsync.when(
-      data: (folders) {
-        return docsAsync.when(
-          data: (docs) {
-            // "Nouveau Dossier" + "Tous les scans" + user folders
-            final allItems = [
-              'add', // Représente le bouton d'ajout
-              null, // Représente "Tous les scans"
-              ...folders,
-            ];
-
-            return GridView.builder(
-              padding: const EdgeInsets.all(16),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                crossAxisSpacing: 16,
-                mainAxisSpacing: 16,
-                childAspectRatio: 1.1,
-              ),
-              itemCount: allItems.length,
-              itemBuilder: (context, index) {
-                final item = allItems[index];
-
-                if (item == 'add') {
-                  return _buildAddFolderCard(context, ref);
-                }
-
-                final isRoot = item == null;
-
-                final String name = isRoot
-                    ? l10n.translate('all_scans')
-                    : (item as Folder).name;
-                final String id = isRoot ? 'root' : (item as Folder).id;
-                final int count = isRoot
-                    ? docs.length
-                    : docs.where((d) => d.folderId == id).length;
-
-                return Card(
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
+    final header = SliverToBoxAdapter(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 14),
+            child: Row(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: Image.asset(
+                    'assets/images/logo.png',
+                    width: 42,
+                    height: 42,
+                    cacheWidth: 126,
                   ),
-                  child: Stack(
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      InkWell(
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => DocumentsListScreen(
-                                folderId: isRoot ? null : id,
-                                title: name,
-                              ),
-                            ),
-                          );
-                        },
-                        borderRadius: BorderRadius.circular(16),
-                        child: Center(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(
-                                isRoot ? Icons.all_inbox : Icons.folder,
-                                size: 48,
-                                color: Theme.of(context).colorScheme.primary,
-                              ),
-                              const SizedBox(height: 12),
-                              Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8.0,
-                                ),
-                                child: Text(
-                                  name,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                  textAlign: TextAlign.center,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                '$count ${l10n.translate('documents_count')}',
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
-                            ],
-                          ),
-                        ),
+                      Text(
+                        l10n.translate('app_title'),
+                        style: Theme.of(context).textTheme.titleLarge,
                       ),
-                      if (!isRoot)
-                        Positioned(
-                          top: 4,
-                          right: 4,
-                          child: PopupMenuButton<String>(
-                            icon: const Icon(Icons.more_vert, size: 20),
-                            onSelected: (value) {
-                              if (value == 'rename') {
-                                _showRenameFolderDialog(
-                                  context,
-                                  ref,
-                                  item as Folder,
-                                  l10n,
-                                );
-                              } else if (value == 'delete') {
-                                _showDeleteFolderConfirmation(
-                                  context,
-                                  ref,
-                                  item as Folder,
-                                  l10n,
-                                );
-                              }
-                            },
-                            itemBuilder: (context) => [
-                              PopupMenuItem(
-                                value: 'rename',
-                                child: Text(l10n.translate('rename')),
-                              ),
-                              PopupMenuItem(
-                                value: 'delete',
-                                child: Text(
-                                  l10n.translate('delete'),
-                                  style: const TextStyle(color: Colors.red),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
+                      Text(
+                        '${l10n.docCount(docs.length)} · ${folders.length} ${l10n.translate('folders').toLowerCase()}',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
                     ],
                   ),
-                );
-              },
-            );
-          },
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (e, s) =>
-              Center(child: Text('${l10n.translate('error_docs')}: $e')),
-        );
-      },
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, s) =>
-          Center(child: Text('${l10n.translate('error_folders')}: $e')),
+                ),
+              ],
+            ),
+          ),
+          const _SearchField(),
+        ],
+      ),
+    );
+
+    if (docsAsync.hasError || foldersAsync.hasError) {
+      return CustomScrollView(
+        slivers: [
+          header,
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: EmptyState(
+              icon: Icons.error_outline_rounded,
+              title: l10n.translate(
+                docsAsync.hasError ? 'error_docs' : 'error_folders',
+              ),
+              subtitle: '${docsAsync.error ?? foldersAsync.error}',
+            ),
+          ),
+        ],
+      );
+    }
+
+    if (query.isNotEmpty) {
+      final results = ref.watch(filteredDocumentsProvider).toList()
+        ..sort((a, b) => b.modifiedAt.compareTo(a.modifiedAt));
+      return CustomScrollView(
+        slivers: [
+          header,
+          if (results.isEmpty)
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: EmptyState(
+                icon: Icons.search_off_rounded,
+                title: '${l10n.translate('no_results')} « $query »',
+                subtitle: l10n.translate('no_results_sub'),
+              ),
+            )
+          else
+            _docSliverList(results),
+        ],
+      );
+    }
+
+    final folderItems = <_FolderItem>[
+      _FolderItem(
+        id: null,
+        name: l10n.translate('all_scans'),
+        count: docs.length,
+        color: AppColors.primary,
+        icon: Icons.all_inbox_rounded,
+      ),
+      ...folders.map(
+        (f) => _FolderItem(
+          id: f.id,
+          folder: f,
+          name: f.name,
+          count: docs.where((d) => d.folderId == f.id).length,
+          color: f.color,
+          icon: Icons.folder_rounded,
+        ),
+      ),
+    ];
+
+    return CustomScrollView(
+      slivers: [
+        header,
+        const SliverPadding(
+          padding: EdgeInsets.fromLTRB(16, 8, 16, 20),
+          sliver: SliverToBoxAdapter(child: ScanHeroCard()),
+        ),
+        SliverToBoxAdapter(
+          child: SectionHeader(
+            title: l10n.translate('folders'),
+            actionLabel: l10n.translate('new_folder'),
+            actionIcon: Icons.add_rounded,
+            onAction: () => showFolderEditor(context, ref),
+          ),
+        ),
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+          sliver: SliverGrid(
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              crossAxisSpacing: 12,
+              mainAxisSpacing: 12,
+              mainAxisExtent: 120,
+            ),
+            delegate: SliverChildBuilderDelegate(
+              (context, i) => _FolderCard(item: folderItems[i]),
+              childCount: folderItems.length,
+            ),
+          ),
+        ),
+        SliverToBoxAdapter(
+          child: SectionHeader(
+            title: l10n.translate('recent'),
+            actionLabel: recent.isEmpty ? null : l10n.translate('see_all'),
+            onAction: onSeeAllRecent,
+          ),
+        ),
+        if (docsAsync.isLoading)
+          const SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.all(32),
+              child: Center(child: CircularProgressIndicator()),
+            ),
+          )
+        else if (recent.isEmpty)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 120),
+              child: EmptyState(
+                icon: Icons.description_outlined,
+                title: l10n.translate('no_documents'),
+                subtitle: l10n.translate('no_documents_sub'),
+              ),
+            ),
+          )
+        else
+          _docSliverList(recent.take(5).toList()),
+      ],
     );
   }
+}
 
-  Widget _buildAddFolderCard(BuildContext context, WidgetRef ref) {
+Widget _docSliverList(List<Document> docs) {
+  return SliverPadding(
+    padding: const EdgeInsets.fromLTRB(16, 4, 16, 120),
+    sliver: SliverList.separated(
+      itemCount: docs.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 10),
+      itemBuilder: (_, i) => DocumentTile(document: docs[i]),
+    ),
+  );
+}
+
+class _FolderItem {
+  final String? id;
+  final Folder? folder;
+  final String name;
+  final int count;
+  final Color color;
+  final IconData icon;
+  const _FolderItem({
+    required this.id,
+    this.folder,
+    required this.name,
+    required this.count,
+    required this.color,
+    required this.icon,
+  });
+}
+
+class _FolderCard extends ConsumerWidget {
+  final _FolderItem item;
+  const _FolderCard({required this.item});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = ref.watch(appLocalizationsProvider);
+    final text = Theme.of(context).textTheme;
+    final folder = item.folder;
+
     return Card(
-      color: Theme.of(context).colorScheme.primaryContainer.withOpacity(0.3),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(
-          color: Theme.of(context).colorScheme.primary.withOpacity(0.5),
-          style: BorderStyle.solid,
-        ),
-      ),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () => _showCreateFolderDialog(context, ref),
-        borderRadius: BorderRadius.circular(16),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.create_new_folder,
-              size: 48,
-              color: Theme.of(context).colorScheme.primary,
-            ),
-            const SizedBox(height: 12),
-            Text(
-              l10n.translate('new_folder'),
-              style: const TextStyle(fontWeight: FontWeight.bold),
-            ),
-          ],
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) =>
+                DocumentsListScreen(folderId: item.id, title: item.name),
+          ),
         ),
-      ),
-    );
-  }
-
-  void _showCreateFolderDialog(BuildContext context, WidgetRef ref) {
-    final l10n = ref.read(appLocalizationsProvider);
-    _showFolderDialog(context, ref, l10n);
-  }
-
-  void _showRenameFolderDialog(
-    BuildContext context,
-    WidgetRef ref,
-    Folder folder,
-    AppLocalizations l10n,
-  ) {
-    _showFolderDialog(context, ref, l10n, existingFolder: folder);
-  }
-
-  void _showFolderDialog(
-    BuildContext context,
-    WidgetRef ref,
-    AppLocalizations l10n, {
-    Folder? existingFolder,
-  }) {
-    final controller = TextEditingController(text: existingFolder?.name ?? '');
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(
-          existingFolder == null
-              ? l10n.translate('new_folder')
-              : l10n.translate('rename'),
+        onLongPress: folder == null
+            ? null
+            : () => showFolderEditor(context, ref, existing: folder),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 14, 4, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  IconBadge(icon: item.icon, color: item.color, size: 42),
+                  const Spacer(),
+                  if (folder != null)
+                    SizedBox(
+                      height: 32,
+                      child: PopupMenuButton<String>(
+                        padding: EdgeInsets.zero,
+                        icon: Icon(
+                          Icons.more_horiz_rounded,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                        onSelected: (value) {
+                          if (value == 'rename') {
+                            showFolderEditor(context, ref, existing: folder);
+                          } else if (value == 'delete') {
+                            _confirmDeleteFolder(context, ref, folder);
+                          }
+                        },
+                        itemBuilder: (_) => [
+                          PopupMenuItem(
+                            value: 'rename',
+                            child: Row(
+                              children: [
+                                const Icon(Icons.edit_outlined, size: 20),
+                                const SizedBox(width: 12),
+                                Text(l10n.translate('rename')),
+                              ],
+                            ),
+                          ),
+                          PopupMenuItem(
+                            value: 'delete',
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.delete_outline_rounded,
+                                  size: 20,
+                                  color: AppColors.danger,
+                                ),
+                                const SizedBox(width: 12),
+                                Text(
+                                  l10n.translate('delete'),
+                                  style: const TextStyle(
+                                    color: AppColors.danger,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+              const Spacer(),
+              Padding(
+                padding: const EdgeInsets.only(right: 10),
+                child: Text(
+                  item.name,
+                  style: text.titleSmall,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(l10n.docCount(item.count), style: text.bodySmall),
+            ],
+          ),
         ),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: InputDecoration(hintText: l10n.translate('new_folder')),
-          textCapitalization: TextCapitalization.sentences,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(l10n.translate('cancel')),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              final name = controller.text.trim();
-              if (name.isNotEmpty) {
-                Navigator.pop(context);
-                if (existingFolder == null) {
-                  final folder = Folder(
-                    id: const Uuid().v4(),
-                    name: name,
-                    createdAt: DateTime.now(),
-                  );
-                  await ref.read(folderRepositoryProvider).saveFolder(folder);
-                } else {
-                  final updatedFolder = existingFolder.copyWith(name: name);
-                  await ref
-                      .read(folderRepositoryProvider)
-                      .saveFolder(updatedFolder);
-                }
-              }
-            },
-            child: Text(
-              existingFolder == null
-                  ? l10n.translate('create')
-                  : l10n.translate('save'),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showDeleteFolderConfirmation(
-    BuildContext context,
-    WidgetRef ref,
-    Folder folder,
-    AppLocalizations l10n,
-  ) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l10n.translate('delete')),
-        content: Text('${l10n.translate('delete')} "${folder.name}" ?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(l10n.translate('cancel')),
-          ),
-          TextButton(
-            onPressed: () async {
-              Navigator.pop(context);
-
-              // Move docs to root
-              final docsAsync = ref.read(documentsStreamProvider);
-              docsAsync.whenData((docs) async {
-                final folderDocs = docs
-                    .where((d) => d.folderId == folder.id)
-                    .toList();
-                for (final doc in folderDocs) {
-                  final updatedDoc = doc.copyWith(folderId: 'root');
-                  await ref
-                      .read(documentRepositoryProvider)
-                      .updateDocument(updatedDoc);
-                }
-              });
-
-              // Delete folder
-              await ref.read(folderRepositoryProvider).deleteFolder(folder.id);
-            },
-            child: Text(
-              l10n.translate('delete'),
-              style: const TextStyle(color: Colors.red),
-            ),
-          ),
-        ],
       ),
     );
   }
 }
+
+Future<void> _confirmDeleteFolder(
+  BuildContext context,
+  WidgetRef ref,
+  Folder folder,
+) async {
+  final l10n = ref.read(appLocalizationsProvider);
+  final ok = await showConfirmDialog(
+    context,
+    title: l10n.translate('delete_folder_title'),
+    message: '« ${folder.name} »\n${l10n.translate('delete_folder_msg')}',
+    confirmLabel: l10n.translate('delete'),
+    cancelLabel: l10n.translate('cancel'),
+  );
+  if (!ok) return;
+
+  final docRepo = ref.read(documentRepositoryProvider);
+  final docs = ref.read(documentsStreamProvider).value ?? const <Document>[];
+  for (final doc in docs.where((d) => d.folderId == folder.id)) {
+    await docRepo.updateDocument(doc.copyWith(folderId: 'root'));
+  }
+  await ref.read(folderRepositoryProvider).deleteFolder(folder.id);
+}
+
+/// Bottom sheet to create or rename a folder (with color choice).
+/// Returns the saved folder id, or null if cancelled.
+Future<String?> showFolderEditor(
+  BuildContext context,
+  WidgetRef ref, {
+  Folder? existing,
+}) {
+  final l10n = ref.read(appLocalizationsProvider);
+  final controller = TextEditingController(text: existing?.name ?? '');
+  var color = existing?.color ?? AppColors.folderPalette.first;
+
+  return showModalBottomSheet<String>(
+    context: context,
+    isScrollControlled: true,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setSheetState) {
+        Future<void> submit() async {
+          final name = controller.text.trim();
+          if (name.isEmpty) return;
+          final folder = existing != null
+              ? existing.copyWith(name: name, color: color)
+              : Folder(
+                  id: const Uuid().v4(),
+                  name: name,
+                  color: color,
+                  createdAt: DateTime.now(),
+                );
+          await ref.read(folderRepositoryProvider).saveFolder(folder);
+          if (ctx.mounted) Navigator.pop(ctx, folder.id);
+        }
+
+        return Padding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.viewInsetsOf(ctx).bottom,
+          ),
+          child: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    l10n.translate(existing == null ? 'new_folder' : 'rename'),
+                    style: Theme.of(ctx).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: controller,
+                    autofocus: true,
+                    textCapitalization: TextCapitalization.sentences,
+                    onSubmitted: (_) => submit(),
+                    decoration: InputDecoration(
+                      hintText: l10n.translate('folder_name'),
+                      prefixIcon: Icon(Icons.folder_rounded, color: color),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  Text(
+                    l10n.translate('folder_color'),
+                    style: Theme.of(ctx).textTheme.labelLarge,
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 12,
+                    children: AppColors.folderPalette.map((c) {
+                      final selected = c.toARGB32() == color.toARGB32();
+                      return GestureDetector(
+                        onTap: () => setSheetState(() => color = c),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 150),
+                          width: 36,
+                          height: 36,
+                          decoration: BoxDecoration(
+                            color: c,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: selected
+                                  ? Theme.of(ctx).colorScheme.onSurface
+                                  : Colors.transparent,
+                              width: 2.5,
+                            ),
+                          ),
+                          child: selected
+                              ? const Icon(
+                                  Icons.check_rounded,
+                                  color: Colors.white,
+                                  size: 20,
+                                )
+                              : null,
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 24),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          child: Text(l10n.translate('cancel')),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: FilledButton(
+                          onPressed: submit,
+                          child: Text(
+                            l10n.translate(
+                              existing == null ? 'create' : 'save',
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    ),
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Recent & favorites tabs
+// ---------------------------------------------------------------------------
 
 class RecentDocumentsView extends ConsumerWidget {
   const RecentDocumentsView({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final docs = ref.watch(recentDocumentsProvider);
-    final searchQuery = ref.watch(searchQueryProvider);
     final l10n = ref.watch(appLocalizationsProvider);
+    final docs = ref.watch(recentDocumentsProvider);
 
-    if (docs.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              searchQuery.isEmpty ? Icons.history : Icons.search_off,
-              size: 80,
-              color: Colors.grey,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              searchQuery.isEmpty
-                  ? l10n.translate('no_recent_docs')
-                  : l10n.translate('no_results'),
-              style: const TextStyle(fontSize: 18, color: Colors.grey),
-            ),
-          ],
+    return Column(
+      children: [
+        _PageHeader(
+          title: l10n.translate('recent'),
+          subtitle: l10n.docCount(docs.length),
         ),
-      );
-    }
-
-    return ListView.builder(
-      padding: const EdgeInsets.all(8),
-      itemCount: docs.length,
-      itemBuilder: (context, index) {
-        final doc = docs[index];
-        return Card(
-          child: ListTile(
-            leading: const Icon(Icons.picture_as_pdf, color: Colors.red),
-            title: Text(doc.name),
-            subtitle: Text(
-              '${doc.createdAt.day}/${doc.createdAt.month} ${l10n.translate('at_time')} ${doc.createdAt.hour}:${doc.createdAt.minute.toString().padLeft(2, '0')}',
-            ),
-            trailing: FavoriteButton(document: doc),
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => DocumentDetailScreen(document: doc),
-                ),
-              );
-            },
-            onLongPress: () {
-              UIHelpers.showDocumentActions(
-                context: context,
-                ref: ref,
-                document: doc,
-              );
-            },
-          ),
-        );
-      },
+        Expanded(
+          child: docs.isEmpty
+              ? EmptyState(
+                  icon: Icons.history_rounded,
+                  title: l10n.translate('no_recent_docs'),
+                  subtitle: l10n.translate('no_recent_sub'),
+                )
+              : DocumentListView(documents: docs),
+        ),
+      ],
     );
   }
 }
@@ -632,133 +679,35 @@ class FavoritesView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final docsAsync = ref.watch(documentsStreamProvider);
     final l10n = ref.watch(appLocalizationsProvider);
+    final favorites = ref
+        .watch(recentDocumentsProvider)
+        .where((d) => d.isFavorite)
+        .toList();
 
-    return docsAsync.when(
-      data: (docs) {
-        final favorites = docs.where((doc) => doc.isFavorite).toList();
-
-        if (favorites.isEmpty) {
-          return Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(Icons.favorite_border, size: 80, color: Colors.grey),
-                const SizedBox(height: 16),
-                Text(
-                  l10n.translate('no_favorites'),
-                  style: const TextStyle(fontSize: 18, color: Colors.grey),
-                ),
-              ],
-            ),
-          );
-        }
-
-        return ListView.builder(
-          padding: const EdgeInsets.all(8),
-          itemCount: favorites.length,
-          itemBuilder: (context, index) {
-            final doc = favorites[index];
-            return Card(
-              child: ListTile(
-                leading: const Icon(Icons.picture_as_pdf, color: Colors.red),
-                title: Text(doc.name),
-                subtitle: Text(
-                  '${doc.createdAt.day}/${doc.createdAt.month} ${l10n.translate('at_time')} ${doc.createdAt.hour}:${doc.createdAt.minute.toString().padLeft(2, '0')}',
-                ),
-                trailing: FavoriteButton(document: doc),
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => DocumentDetailScreen(document: doc),
-                    ),
-                  );
-                },
-                onLongPress: () {
-                  UIHelpers.showDocumentActions(
-                    context: context,
-                    ref: ref,
-                    document: doc,
-                  );
-                },
-              ),
-            );
-          },
-        );
-      },
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, s) =>
-          Center(child: Text('${l10n.translate('error_docs')}: $e')),
-    );
-  }
-}
-
-class SearchResultsView extends ConsumerWidget {
-  const SearchResultsView({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final docs = ref.watch(filteredDocumentsProvider);
-    final searchQuery = ref.watch(searchQueryProvider);
-    final l10n = ref.watch(appLocalizationsProvider);
-
-    if (docs.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.search_off, size: 80, color: Colors.grey),
-            const SizedBox(height: 16),
-            Text(
-              '${l10n.translate('no_results')} "$searchQuery"',
-              style: const TextStyle(fontSize: 18, color: Colors.grey),
-              textAlign: TextAlign.center,
-            ),
-          ],
+    return Column(
+      children: [
+        _PageHeader(
+          title: l10n.translate('favorites'),
+          subtitle: l10n.docCount(favorites.length),
         ),
-      );
-    }
-
-    // Sort by most recent
-    final sortedDocs = List<Document>.from(docs);
-    sortedDocs.sort((a, b) => b.modifiedAt.compareTo(a.modifiedAt));
-
-    return ListView.builder(
-      padding: const EdgeInsets.all(8),
-      itemCount: sortedDocs.length,
-      itemBuilder: (context, index) {
-        final doc = sortedDocs[index];
-        return Card(
-          child: ListTile(
-            leading: const Icon(Icons.picture_as_pdf, color: Colors.red),
-            title: Text(doc.name),
-            subtitle: Text(
-              '${doc.createdAt.day}/${doc.createdAt.month} ${l10n.translate('at_time')} ${doc.createdAt.hour}:${doc.createdAt.minute.toString().padLeft(2, '0')}',
-            ),
-            trailing: FavoriteButton(document: doc),
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => DocumentDetailScreen(document: doc),
-                ),
-              );
-            },
-            onLongPress: () {
-              UIHelpers.showDocumentActions(
-                context: context,
-                ref: ref,
-                document: doc,
-              );
-            },
-          ),
-        );
-      },
+        Expanded(
+          child: favorites.isEmpty
+              ? EmptyState(
+                  icon: Icons.favorite_border_rounded,
+                  title: l10n.translate('no_favorites'),
+                  subtitle: l10n.translate('no_favorites_sub'),
+                )
+              : DocumentListView(documents: favorites),
+        ),
+      ],
     );
   }
 }
+
+// ---------------------------------------------------------------------------
+// Settings tab
+// ---------------------------------------------------------------------------
 
 class SettingsView extends ConsumerWidget {
   const SettingsView({super.key});
@@ -768,32 +717,125 @@ class SettingsView extends ConsumerWidget {
     final themeMode = ref.watch(themeModeProvider);
     final language = ref.watch(languageProvider);
     final l10n = ref.watch(appLocalizationsProvider);
+    final text = Theme.of(context).textTheme;
+
+    Widget group(String title, List<Widget> children) => Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(left: 6, bottom: 8),
+            child: Text(
+              title.toUpperCase(),
+              style: text.labelSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.8,
+              ),
+            ),
+          ),
+          Card(
+            child: Column(
+              children: [
+                for (var i = 0; i < children.length; i++) ...[
+                  if (i > 0) const Divider(indent: 70),
+                  children[i],
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
 
     return ListView(
+      padding: const EdgeInsets.only(bottom: 32),
       children: [
-        ListTile(
-          leading: const Icon(Icons.palette),
-          title: Text(l10n.translate('theme')),
-          subtitle: Text(_getThemeName(themeMode, l10n)),
-          onTap: () => _showThemeDialog(context, ref, themeMode, l10n),
-        ),
-        ListTile(
-          leading: const Icon(Icons.language),
-          title: Text(l10n.translate('language')),
-          subtitle: Text(language == 'fr' ? 'Français' : 'English'),
-          onTap: () => _showLanguageDialog(context, ref, language, l10n),
-        ),
-        const Divider(),
-        ListTile(
-          leading: const Icon(Icons.info),
-          title: Text(l10n.translate('about')),
-          subtitle: const Text('Mada Scanner v1.0.0'),
-          onTap: () {
-            showAboutDialog(
+        _PageHeader(title: l10n.translate('settings')),
+        group(l10n.translate('appearance'), [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const IconBadge(
+                      icon: Icons.palette_outlined,
+                      color: Color(0xFF8B5CF6),
+                      size: 40,
+                    ),
+                    const SizedBox(width: 14),
+                    Text(l10n.translate('theme'), style: text.titleSmall),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                SizedBox(
+                  width: double.infinity,
+                  child: SegmentedButton<ThemeMode>(
+                    showSelectedIcon: false,
+                    segments: [
+                      ButtonSegment(
+                        value: ThemeMode.system,
+                        icon: const Icon(Icons.brightness_auto_outlined),
+                        label: Text(l10n.translate('theme_system')),
+                      ),
+                      ButtonSegment(
+                        value: ThemeMode.light,
+                        icon: const Icon(Icons.light_mode_outlined),
+                        label: Text(l10n.translate('theme_light')),
+                      ),
+                      ButtonSegment(
+                        value: ThemeMode.dark,
+                        icon: const Icon(Icons.dark_mode_outlined),
+                        label: Text(l10n.translate('theme_dark')),
+                      ),
+                    ],
+                    selected: {themeMode},
+                    onSelectionChanged: (s) => ref
+                        .read(themeModeProvider.notifier)
+                        .setThemeMode(s.first),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ]),
+        group(l10n.translate('general'), [
+          ListTile(
+            leading: const IconBadge(
+              icon: Icons.translate_rounded,
+              color: AppColors.primary,
+              size: 40,
+            ),
+            title: Text(l10n.translate('language')),
+            subtitle: Text(language == 'fr' ? 'Français' : 'English'),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => _showLanguageSheet(context, ref, language, l10n),
+          ),
+        ]),
+        group(l10n.translate('about'), [
+          ListTile(
+            leading: const IconBadge(
+              icon: Icons.info_outline_rounded,
+              color: AppColors.success,
+              size: 40,
+            ),
+            title: Text(l10n.translate('app_title')),
+            subtitle: Text('${l10n.translate('version')} 1.0.0'),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => showAboutDialog(
               context: context,
               applicationName: l10n.translate('app_title'),
               applicationVersion: '1.0.0',
-              applicationIcon: const Icon(Icons.document_scanner, size: 48),
+              applicationIcon: ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Image.asset(
+                  'assets/images/logo.png',
+                  width: 52,
+                  height: 52,
+                ),
+              ),
               children: [
                 Text(l10n.translate('about_desc')),
                 const SizedBox(height: 12),
@@ -802,89 +844,55 @@ class SettingsView extends ConsumerWidget {
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
               ],
-            );
-          },
+            ),
+          ),
+        ]),
+        Center(
+          child: Text(l10n.translate('developed_by'), style: text.bodySmall),
         ),
       ],
     );
   }
 
-  String _getThemeName(ThemeMode mode, AppLocalizations l10n) {
-    switch (mode) {
-      case ThemeMode.system:
-        return l10n.translate('theme_system');
-      case ThemeMode.light:
-        return l10n.translate('theme_light');
-      case ThemeMode.dark:
-        return l10n.translate('theme_dark');
-    }
-  }
-
-  void _showThemeDialog(
-    BuildContext context,
-    WidgetRef ref,
-    ThemeMode current,
-    AppLocalizations l10n,
-  ) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l10n.translate('choose_theme')),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: ThemeMode.values.map((mode) {
-            return RadioListTile<ThemeMode>(
-              title: Text(_getThemeName(mode, l10n)),
-              value: mode,
-              groupValue: current,
-              onChanged: (value) {
-                if (value != null) {
-                  ref.read(themeModeProvider.notifier).setThemeMode(value);
-                  Navigator.pop(context);
-                }
-              },
-            );
-          }).toList(),
-        ),
-      ),
-    );
-  }
-
-  void _showLanguageDialog(
+  void _showLanguageSheet(
     BuildContext context,
     WidgetRef ref,
     String current,
     AppLocalizations l10n,
   ) {
-    showDialog(
+    final primary = Theme.of(context).colorScheme.primary;
+    showModalBottomSheet(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l10n.translate('choose_language')),
-        content: Column(
+      builder: (ctx) => SafeArea(
+        child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            RadioListTile<String>(
-              title: const Text('Français'),
-              value: 'fr',
-              groupValue: current,
-              onChanged: (value) {
-                if (value != null) {
-                  ref.read(languageProvider.notifier).setLanguage(value);
-                  Navigator.pop(context);
-                }
-              },
-            ),
-            RadioListTile<String>(
-              title: const Text('English'),
-              value: 'en',
-              groupValue: current,
-              onChanged: (value) {
-                if (value != null) {
-                  ref.read(languageProvider.notifier).setLanguage(value);
-                  Navigator.pop(context);
-                }
-              },
-            ),
+            SheetTitle(l10n.translate('choose_language')),
+            for (final entry in const {
+              'fr': ('Français', '🇫🇷'),
+              'en': ('English', '🇬🇧'),
+            }.entries)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: ListTile(
+                  leading: Text(
+                    entry.value.$2,
+                    style: const TextStyle(fontSize: 26),
+                  ),
+                  title: Text(
+                    entry.value.$1,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  trailing: current == entry.key
+                      ? Icon(Icons.check_circle_rounded, color: primary)
+                      : null,
+                  onTap: () {
+                    ref.read(languageProvider.notifier).setLanguage(entry.key);
+                    Navigator.pop(ctx);
+                  },
+                ),
+              ),
+            const SizedBox(height: 16),
           ],
         ),
       ),
